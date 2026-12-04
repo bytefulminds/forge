@@ -130,6 +130,21 @@ class PreferencesDialog(FramedDialog):
         self.autocomplete_threshold.setSuffix(tr(" characters"))
         form.addRow(tr("Autocomplete"), self.autocomplete)
         form.addRow(tr("Suggest after"), self.autocomplete_threshold)
+        self.trim_on_save = QCheckBox(tr("Remove spaces at line ends when saving"), self)
+        self.trim_on_save.setToolTip(
+            tr("Not in Markdown, where two spaces at the end of a line make a line break.")
+        )
+        self.trim_on_save.setChecked(ed.trim_on_save)
+        form.addRow("", self.trim_on_save)
+        self.auto_close = QCheckBox(tr("Close brackets while typing"), self)
+        self.auto_close.setToolTip(
+            tr(
+                "In languages with braces, like JSON, C# and JavaScript, "
+                "an opening bracket gets its closing partner."
+            )
+        )
+        self.auto_close.setChecked(ed.auto_close_brackets)
+        form.addRow("", self.auto_close)
 
         # Appearance ----------------------------------------------------------
         form.addRow(_section(tr("Appearance")))
@@ -240,6 +255,8 @@ class PreferencesDialog(FramedDialog):
             self.rainbow_indentation,
             self.check_syntax,
             self.autocomplete,
+            self.trim_on_save,
+            self.auto_close,
             self.remember_session,
             self.native_dialogs,
             self.check_updates,
@@ -264,6 +281,8 @@ class PreferencesDialog(FramedDialog):
         ed.check_syntax = self.check_syntax.isChecked()
         ed.autocomplete = self.autocomplete.isChecked()
         ed.autocomplete_threshold = self.autocomplete_threshold.value()
+        ed.trim_on_save = self.trim_on_save.isChecked()
+        ed.auto_close_brackets = self.auto_close.isChecked()
         self.settings.appearance.theme = str(self.theme.currentData())
         self.settings.appearance.language = str(self.language.currentData())
         self.settings.general.remember_session = self.remember_session.isChecked()

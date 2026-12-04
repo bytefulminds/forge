@@ -4,6 +4,36 @@ All notable changes to Forge. The newest version is at the top. Versions follow
 [semantic versioning](https://semver.org). The release notes on GitLab are taken from
 this file by `scripts/release_notes.py`, so every release needs a section here.
 
+## [Unreleased]
+
+### Added
+
+- Mind maps (File > New Mind Map, `.forgemap` files): drop ideas anywhere on a canvas,
+  drag them around and connect them by dragging a dot onto another idea, or onto empty
+  canvas for a new connected one. `Tab` adds a connected idea, keys `1` to `6` color the
+  selection. Ideas can link to files, pictures (shown in the idea) and web pages: drop
+  files on the map, paste a screenshot or a list, or use the right-click menu. The file is
+  readable JSON, so saving, undo and git work as for any document.
+- Markdown: edit in the preview. Double-click a paragraph, heading, list item, table or
+  code block to edit its Markdown in place, and tick task boxes in the preview.
+- Markdown: paste an image (a screenshot, the Snipping Tool's result) and Forge saves it
+  as PNG in an `images` folder next to the document and links it. The Snipping Tool has
+  an *Insert in ...* button for the open Markdown document or mind map.
+- Closing brackets in JSON, C#, JavaScript and other languages with braces: `{`, `[` and
+  `(` get their partner, `Enter` between them indents the new line and puts the closing
+  bracket on its own line, typing the closing bracket steps over it. Preferences can turn
+  it off.
+- Preferences: *Remove spaces at line ends when saving* (off by default; skips Markdown).
+- A red circle with a cross in the title bar when the file was deleted, moved or renamed
+  by another program.
+
+### Fixed
+
+- macOS: double-clicking the title bar zooms the window again (or minimizes it, as set in
+  System Settings), and double-clicking a window edge stretches it to the edge of the
+  screen. On Windows a double-click on the top or bottom edge stretches the window to the
+  full height.
+
 ## [0.3.0] - 2026-11-16
 
 ### Added

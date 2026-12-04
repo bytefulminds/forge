@@ -15,6 +15,7 @@ from typing import Any
 
 from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
+from markdown_it.rules_core import StateCore
 from markdown_it.token import Token
 from markdown_it.utils import EnvType, OptionsDict
 from mdit_py_plugins.anchors import anchors_plugin
@@ -37,7 +38,7 @@ def _parser(rich: bool) -> MarkdownIt:
         .enable(["table", "strikethrough"])
         .use(front_matter_plugin)
         .use(footnote_plugin)
-        .use(tasklists_plugin)
+        .use(tasklists_plugin, enabled=rich)  # clickable in the browser preview
         .use(anchors_plugin, max_level=6)
     )
 
@@ -53,9 +54,9 @@ def _parser(rich: bool) -> MarkdownIt:
         if language == MERMAID:
             code = html.escape(token.content)
             if rich:
-                return f'<pre class="mermaid">{code}</pre>\n'
+                return f'<pre class="mermaid"{_line_attr(token)}>{code}</pre>\n'
             return f'<pre class="mermaid-source"><code>{code}</code></pre>\n'
-        return _with_copy(RendererHTML.fence(renderer, tokens, idx, options, env), env, rich)
+        return _with_copy(RendererHTML.fence(renderer, tokens, idx, options, env), env, rich, token)
 
     def code_block(
         renderer: RendererHTML,
@@ -64,23 +65,57 @@ def _parser(rich: bool) -> MarkdownIt:
         options: OptionsDict,
         env: EnvType,
     ) -> str:
-        return _with_copy(RendererHTML.code_block(renderer, tokens, idx, options, env), env, rich)
+        return _with_copy(
+            RendererHTML.code_block(renderer, tokens, idx, options, env), env, rich, tokens[idx]
+        )
 
     md.add_render_rule("fence", fence)
     md.add_render_rule("code_block", code_block)
     # Front matter (YAML between --- lines) is metadata, not content.
     md.add_render_rule("front_matter", lambda *_args: "")
+    if rich:
+        md.core.ruler.push("forge_lines", _mark_lines)
     return md
 
 
-def _with_copy(block: str, env: EnvType, rich: bool) -> str:
+# Blocks the preview can edit: top-level blocks, and every list item.
+_EDITABLE = {
+    "paragraph_open",
+    "heading_open",
+    "blockquote_open",
+    "bullet_list_open",
+    "ordered_list_open",
+    "table_open",
+    "hr",
+}
+
+
+def _mark_lines(state: StateCore) -> None:
+    """``data-line="start-end"`` (source lines, end exclusive) on blocks, so
+    the preview knows which lines a double-clicked block came from."""
+    for token in state.tokens:
+        if token.map is None:
+            continue
+        top_level = token.level == 0 and token.type in _EDITABLE
+        if top_level or token.type == "list_item_open":
+            token.attrSet("data-line", f"{token.map[0]}-{token.map[1]}")
+
+
+def _line_attr(token: Token) -> str:
+    if token.map is None or token.level != 0:
+        return ""
+    return f' data-line="{token.map[0]}-{token.map[1]}"'
+
+
+def _with_copy(block: str, env: EnvType, rich: bool, token: Token | None = None) -> str:
     """A code block with a copy button (a forge-copy link the preview handles)."""
     index = int(env.get("forge_code", 0))
     env["forge_code"] = index + 1
     label = html.escape(str(env.get("forge_copy_label", "Copy")))
     link = f'<a class="copy" href="{COPY_SCHEME}:{index}">{label}</a>'
     if rich:
-        return f'<div class="code-block">{link}{block}</div>\n'
+        lines = _line_attr(token) if token is not None else ""
+        return f'<div class="code-block"{lines}>{link}{block}</div>\n'
     return f'<p class="copy">{link}</p>{block}'
 
 

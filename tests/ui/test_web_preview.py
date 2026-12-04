@@ -69,3 +69,34 @@ def test_copy_button_and_scroll_signal(qtbot: QtBot) -> None:
     preview.scrolled.connect(ratios.append)
     page.runJavaScript("window.scrollTo(0, 400)")
     qtbot.waitUntil(lambda: bool(ratios) and ratios[-1] > 0, timeout=5_000)
+
+
+def test_double_click_and_task_box_reach_forge(qtbot: QtBot) -> None:
+    from forge.ui.web_preview import WebMarkdownPreview
+
+    preview = WebMarkdownPreview(get_theme("dark", True))
+    qtbot.addWidget(preview)
+    preview.resize(600, 300)
+    preview.show()
+    preview.show_document("# Title\n\nSome text\n\n- [ ] milk\n", None)
+    page = preview.web.page()
+    assert page is not None
+    found: list[object] = []
+    qtbot.waitUntil(
+        lambda: (
+            page.runJavaScript("document.querySelectorAll('[data-line]').length", found.append)
+            or (bool(found) and found[-1] == 4)
+        ),
+        timeout=20_000,
+    )
+    edits: list[tuple[int, int]] = []
+    preview.edit_requested.connect(lambda start, end, _rect: edits.append((start, end)))
+    page.runJavaScript(
+        "document.querySelector('p').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))"
+    )
+    qtbot.waitUntil(lambda: edits == [(2, 3)], timeout=5_000)
+
+    ticks: list[int] = []
+    preview.task_toggled.connect(ticks.append)
+    page.runJavaScript("document.querySelector('input.task-list-item-checkbox').click()")
+    qtbot.waitUntil(lambda: ticks == [4], timeout=5_000)

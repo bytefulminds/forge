@@ -57,6 +57,7 @@ _LANGUAGES: tuple[Language, ...] = (
         "python", "Python", QsciLexerPython, (".py", ".pyw", ".pyi"), ".py", CommentStyle("#")
     ),
     Language("json", "JSON", QsciLexerJSON, (".json", ".jsonc", ".geojson"), ".json"),
+    Language("forgemap", "Mind map", QsciLexerJSON, (".forgemap",), ".forgemap"),
     Language("yaml", "YAML", QsciLexerYAML, (".yaml", ".yml"), ".yaml", CommentStyle("#")),
     Language(
         "xml",

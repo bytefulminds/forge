@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Callable
 
 from PyQt6.Qsci import QsciAPIs, QsciLexer, QsciScintilla
 from PyQt6.QtCore import QPoint, QTimer
-from PyQt6.QtGui import QColor, QFont
+from PyQt6.QtGui import QColor, QFont, QKeyEvent, QKeySequence
 from PyQt6.QtWidgets import QToolTip
 
 from forge.core.csvtext import detect_delimiter, has_header, split_records
 from forge.core.eol import Eol
 from forge.core.settings import EditorSettings
-from forge.editor import decorations
+from forge.editor import brackets, decorations
 from forge.editor.commenting import CommentMode, apply_comment
 from forge.editor.csv_lexer import CsvLexer
 from forge.editor.diagnostics import Diagnostic
@@ -71,6 +72,9 @@ class ForgeEditor(QsciScintilla):
         self._settings = settings
         self._theme = theme
         self._language: Language = PLAIN_TEXT
+        # Set by the window: returns True when it handled a paste itself
+        # (an image pasted into Markdown).
+        self.paste_handler: Callable[[], bool] | None = None
         self._lexer: QsciLexer | None = None
         self._csv_delimiter: str | None = None
         self._csv_header: bool | None = None  # None: detect from the text
@@ -208,6 +212,54 @@ class ForgeEditor(QsciScintilla):
         self._update_line_number_width()
         decorations.setup_indicators(self, theme)
         self.schedule_decorations()
+
+    # Typing --------------------------------------------------------------
+
+    def keyPressEvent(self, event: QKeyEvent | None) -> None:
+        if event is None:
+            return
+        if (
+            self.paste_handler is not None
+            and event.matches(QKeySequence.StandardKey.Paste)
+            and self.paste_handler()
+        ):
+            event.accept()
+            return
+        if brackets.handle_key(self, event, self._language.id, self._settings.auto_close_brackets):
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def paste(self) -> None:
+        if self.paste_handler is not None and self.paste_handler():
+            return
+        super().paste()
+
+    # Whitespace ----------------------------------------------------------
+
+    def trim_trailing_whitespace(self) -> int:
+        """Remove spaces and tabs at the end of every line, as one undo step,
+        keeping the caret where it was. Returns how many lines changed."""
+        changed = 0
+        line_count = int(self.lines())
+        line, index = self.getCursorPosition()
+        self.beginUndoAction()
+        try:
+            for number in range(line_count):
+                text = str(self.text(number)).rstrip("\r\n")
+                kept = text.rstrip(" \t")
+                if kept == text:
+                    continue
+                end = int(self.SendScintilla(_Q.SCI_GETLINEENDPOSITION, number))
+                cut = len(text[len(kept) :].encode("utf-8"))
+                self.SendScintilla(_Q.SCI_DELETERANGE, end - cut, cut)
+                changed += 1
+        finally:
+            self.endUndoAction()
+        if changed:
+            length = len(str(self.text(line)).rstrip("\r\n"))
+            self.setCursorPosition(line, min(index, length))
+        return changed
 
     # Selection ---------------------------------------------------------
 

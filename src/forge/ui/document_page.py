@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
+from pathlib import Path
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QRect, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QSplitter, QVBoxLayout, QWidget
 
 from forge.core.jsonpos import find_offset, line_and_column
 from forge.themes.theme import Theme
+from forge.ui.block_editor import BlockEditor, source_range, toggle_task
 from forge.ui.document_tab import DocumentTab
 from forge.ui.document_toolbar import (
     PREVIEW,
@@ -28,11 +32,16 @@ ToolProvider = Callable[[DocumentTab], list[ToolItem]]
 
 
 CONTENT_TOP_GAP = 5
+# Languages that open in the Preview view (the mind map is drawn, not read).
+OPEN_AS_PREVIEW = ("forgemap",)
 # After this long without scrolling, either side may lead again.
 SCROLL_LEAD_MS = 250
 
 
 class DocumentPage(QWidget):
+    # A file the preview wants opened in Forge (a Path).
+    open_requested = pyqtSignal(object)
+
     def __init__(
         self,
         editor: DocumentTab,
@@ -78,6 +87,18 @@ class DocumentPage(QWidget):
         self._leader_timer.setSingleShot(True)
         self._leader_timer.setInterval(SCROLL_LEAD_MS)
         self._leader_timer.timeout.connect(self._release_scroll)
+        # Asks the user to save the document; its path then, None when cancelled.
+        self.save_first: Callable[[], Path | None] | None = None
+        self._opened_as = ""
+        self._applying = False
+        self._open_as_preview()
+
+    def _open_as_preview(self) -> None:
+        """Mind maps show the map, not the JSON, when they open."""
+        language = self.editor.language.id
+        if language in OPEN_AS_PREVIEW and self._opened_as != language and self.mode == TEXT:
+            self._opened_as = language
+            self.set_mode(PREVIEW)
 
     @property
     def supports_preview(self) -> bool:
@@ -119,6 +140,7 @@ class DocumentPage(QWidget):
             self.preview = None
         if self.mode != TEXT:
             self.set_mode(self.mode)
+        self._open_as_preview()
 
     def _ensure_preview(self) -> None:
         if self.preview is not None:
@@ -128,9 +150,95 @@ class DocumentPage(QWidget):
         if self.preview is not None:
             self.splitter.addWidget(self.preview)
             self.preview.scrolled.connect(self._preview_scrolled)
+            self.preview.edit_requested.connect(self.edit_block)
+            self.preview.task_toggled.connect(self.toggle_task)
+            self.preview.text_edited.connect(self.apply_text)
+            self.preview.undo_requested.connect(self._undo)
+            self.preview.open_requested.connect(self.open_requested)
+            canvas = getattr(self.preview, "canvas", None)
+            if canvas is not None and hasattr(canvas, "save_first"):
+                canvas.save_first = lambda: self.save_first() if self.save_first else None
             tree = getattr(self.preview, "tree", None)
             if isinstance(tree, JsonTree):
                 tree.path_clicked.connect(self.reveal_json_path)
+
+    # Editing Markdown in the preview -----------------------------------------
+
+    def _lines(self) -> list[str]:
+        return str(self.editor.text()).split(self._eol())
+
+    def _eol(self) -> str:
+        text = str(self.editor.text())
+        return "\r\n" if "\r\n" in text else "\n"
+
+    def _replace_lines(self, start: int, end: int, new: list[str]) -> None:
+        """Lines start..end (end exclusive) become ``new``: one undo step."""
+        editor = self.editor
+        first = int(editor.SendScintilla(editor.SCI_POSITIONFROMLINE, start))
+        last_line = end - 1
+        stop = int(editor.SendScintilla(editor.SCI_GETLINEENDPOSITION, last_line))
+        editor.beginUndoAction()
+        try:
+            editor.SendScintilla(editor.SCI_SETTARGETRANGE, first, stop)
+            data = self._eol().join(new).encode("utf-8")
+            editor.SendScintilla(editor.SCI_REPLACETARGET, len(data), data)
+        finally:
+            editor.endUndoAction()
+
+    def edit_block(self, start: int, end: int, rect: QRect) -> None:
+        """Open the source of a double-clicked preview block right over it."""
+        if self.preview is None or self.editor.isReadOnly():
+            return
+        lines = self._lines()
+        start, end = source_range(lines, start, end)
+        if start >= end:
+            return
+        text = "\n".join(lines[start:end])
+        font = QFont(self.editor.font())
+        BlockEditor(self.preview, text, rect, partial(self._apply_block, start, end, text), font)
+
+    def _apply_block(self, start: int, end: int, old: str, new: str) -> None:
+        if new == old:
+            return
+        if self._lines()[start:end] != old.split("\n"):
+            return  # the document changed meanwhile: leave it alone
+        self._replace_lines(start, end, new.split("\n"))
+
+    def apply_text(self, text: str) -> None:
+        """The preview changed the document (the mind map): one undo step."""
+        editor = self.editor
+        if editor.isReadOnly():
+            self.refresh()  # put the preview back as it was
+            return
+        text = text.replace("\n", self._eol())
+        data = text.encode("utf-8")
+        # Scintilla reports the text as changed twice (removed, then inserted):
+        # the preview must not redraw from the empty document in between.
+        self._applying = True
+        editor.beginUndoAction()
+        try:
+            editor.SendScintilla(editor.SCI_SETTARGETRANGE, 0, editor.length())
+            editor.SendScintilla(editor.SCI_REPLACETARGET, len(data), data)
+        finally:
+            editor.endUndoAction()
+            self._applying = False
+        written = getattr(self.preview, "written", None)
+        if callable(written):
+            written(str(editor.text()))
+
+    def _undo(self, redo: bool) -> None:
+        if redo:
+            self.editor.redo()
+        else:
+            self.editor.undo()
+        self.refresh()
+
+    def toggle_task(self, line: int) -> None:
+        lines = self._lines()
+        if 0 <= line < len(lines) and not self.editor.isReadOnly():
+            changed = toggle_task(lines[line])
+            if changed != lines[line]:
+                self._replace_lines(line, line + 1, [changed])
 
     def reveal_json_path(self, path: tuple[str | int, ...]) -> None:
         """Select the key (or array item) at ``path`` in the editor."""
@@ -158,7 +266,11 @@ class DocumentPage(QWidget):
                 self.refresh()
 
     def _schedule(self) -> None:
-        if self.mode != TEXT:
+        if self.mode == TEXT or self._applying:
+            return
+        if self.preview is not None and self.preview.live:
+            self.refresh()
+        else:
             self._timer.start()
 
     def refresh(self) -> None:

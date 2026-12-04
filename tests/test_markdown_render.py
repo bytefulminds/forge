@@ -34,12 +34,12 @@ x = 1 < 2
 def test_render_supports_github_extras() -> None:
     body = render_body(DOC, rich=True)
     assert 'id="title"' in body  # anchors for in-document links
-    assert "<table>" in body and "<s>old</s>" in body
+    assert "<table data-line=" in body and "<s>old</s>" in body
     assert "task-list-item-checkbox" in body
     assert "footnote" in body
     assert "hidden" not in body  # front matter is not content
     assert "<script>" not in body and "&lt;script&gt;" in body  # raw HTML is text
-    assert '<pre class="mermaid">graph TD; A--&gt;B\n</pre>' in body
+    assert '<pre class="mermaid" data-line="16-19">graph TD; A--&gt;B\n</pre>' in body
     assert "x = 1 &lt; 2" in body
 
 

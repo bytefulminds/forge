@@ -23,11 +23,12 @@ otherwise; the menus always show the right keys for your system.
 14. [Find in Files](#14-find-in-files)
 15. [Developer tools](#15-developer-tools)
 16. [Regex Tester, Code Shot and Snipping Tool](#16-regex-tester-code-shot-and-snipping-tool)
-17. [Preferences](#17-preferences)
-18. [Large files](#18-large-files)
-19. [Keyboard shortcuts](#19-keyboard-shortcuts)
-20. [Where Forge keeps its files](#20-where-forge-keeps-its-files)
-21. [About Forge](#21-about-forge)
+17. [Mind maps](#17-mind-maps)
+18. [Preferences](#18-preferences)
+19. [Large files](#19-large-files)
+20. [Keyboard shortcuts](#20-keyboard-shortcuts)
+21. [Where Forge keeps its files](#21-where-forge-keeps-its-files)
+22. [About Forge](#22-about-forge)
 
 ---
 
@@ -77,7 +78,7 @@ new version, a bar at the bottom of the window says so:
 - Close the bar with **×** to be reminded the next day.
 
 **Help > Check for Updates** checks right away. Turn the daily check off in Preferences
-(section 17).
+(section 18).
 
 How the new version is installed:
 
@@ -110,12 +111,20 @@ uv run forge a.md b.csv # start Forge and open files
 From top to bottom:
 
 - **Title bar** with the full path of the document. Drag it to move the window,
-  double-click it to maximize. An icon in front of the path shows the document's state
+  double-click it to maximize (on macOS it does what you chose under System Settings >
+  Desktop & Dock > "Double-click a window's title bar to": zoom, minimize or nothing).
+  On macOS, double-clicking an edge or corner of the window stretches that side to the
+  edge of the screen, as in other Mac apps; on Windows a top or bottom edge stretches
+  the window to the full height. An icon in front of the path shows the document's state
   (hover the title bar for a short explanation):
   - an amber dot: unsaved changes;
   - a green check: saved;
   - blue arrows: reloaded in the last half minute, because another program changed the
-    file. Editing the document, or saving it, ends this right away. The window buttons sit where your system puts them:
+    file. Editing the document, or saving it, ends this right away;
+  - a red circle with a cross: the file was deleted, moved or renamed by another program.
+    Your text is kept; save to write it to disk again.
+
+  The window buttons sit where your system puts them:
   - macOS: close, minimize and full screen as the familiar colored buttons on the left.
   - Windows: minimize, maximize and close on the right.
   - Linux: as set in your desktop. On GNOME, for example, that is only a close button on
@@ -180,8 +189,8 @@ Forge watches every open file.
 - If another program changes a file and you have no unsaved changes, Forge reloads it.
 - If you do have unsaved changes, a bar above the editor offers *Reload from Disk* or
   *Keep My Version*.
-- If the file is deleted or moved, Forge keeps your text and offers *Save* (to write it
-  again) or *Close Tab*.
+- If the file is deleted, moved or renamed, Forge keeps your text, shows a red circle
+  with a cross in the title bar and offers *Save* (to write it again) or *Close Tab*.
 
 ### Encodings and line endings
 
@@ -214,6 +223,15 @@ macOS and Linux and CR LF on Windows.
   `Ctrl+Enter`.
 - **Brackets:** matching brackets light up next to the cursor. With *Rainbow Brackets*
   (View menu) every nesting level gets its own color; a bracket without a partner is red.
+- **Closing brackets** in languages with braces (JSON, C#, C and C++, Java, JavaScript,
+  CSS, Python and more): typing `{`, `[` or `(` adds the closing one, and typing the
+  closing one yourself steps over it. With text selected, the brackets go around it.
+  `Backspace` between an empty pair removes both. `Enter` after an opening bracket
+  indents the new line one step and puts the closing bracket on its own line below.
+  Turn it off in Preferences (*Close brackets while typing*).
+- **Spaces at line ends** can be removed every time you save: turn on *Remove spaces at
+  line ends when saving* in Preferences (off by default). Markdown is skipped, because two
+  spaces at the end of a line make a line break there.
 - **Rainbow indentation** (View menu) tints each indentation level, so deep nesting is
   easy to follow.
 - **Word wrap**, whitespace and line endings, and line numbers are in the View menu.
@@ -259,7 +277,7 @@ Every document has a toolbar above the text.
   (their keyboard shortcuts work everywhere in that document); the Tools menu holds the
   general tools. When a language has settings, such as *Auto-close Tags* for XML, the
   last button (the sliders icon) opens them.
-- **Right:** word wrap, and for Markdown, CSV and JSON the three views:
+- **Right:** word wrap, and for Markdown, CSV, JSON and mind maps the three views:
   - **Text:** only the editor.
   - **Split:** editor and preview side by side. They scroll together: scroll either one and
     the other follows.
@@ -299,6 +317,26 @@ block) that copies the code without the fences.
 
 For safety, HTML inside a Markdown file is shown as text and never runs. Links open in
 your browser. Images from the internet are not loaded; images next to the file are.
+
+### Editing in the preview
+
+With the full preview, you can edit without going back to the text:
+
+- **Double-click** a paragraph, heading, list item, quote, table or code block. Its
+  Markdown opens right there in a small editor. `Ctrl+Enter` (`Cmd+Enter` on macOS), or
+  clicking elsewhere, applies the change; `Esc` cancels.
+- **Tick a task** (`- [ ]`) in the preview and Forge ticks it in the text.
+
+Each change is one undo step in the document.
+
+### Pasting images
+
+Paste an image, such as a screenshot or the result of the Snipping Tool, into a Markdown
+document and Forge saves it as a PNG in an `images` folder next to the document, named
+after the document and the time (`notes-20261204-153012.png`), and puts
+`![Screenshot](images/notes-20261204-153012.png)` at the cursor. A new document is saved
+first, so Forge knows where the folder goes. The Snipping Tool has an *Insert in ...*
+button that does this in one step.
 
 ### Editing tools
 
@@ -639,6 +677,8 @@ Tools > Snipping Tool (`Ctrl+Alt+Shift+S`) takes a screenshot and lets you mark 
 6. Bottom left, next to the **i**, a tip explains the current tool; point at it to read
    all of it when it does not fit.
 7. **Copy** puts the result on the clipboard at full resolution; **Save PNG** saves it.
+   With a Markdown document or a mind map open, **Insert in ...** saves the picture in
+   its `images` folder and puts it in the document (see Pasting images, section 8).
 
 Per system:
 
@@ -664,7 +704,43 @@ shortcut in your desktop's settings (GNOME: Settings > Keyboard > Custom Shortcu
 System Settings > Shortcuts) that runs `forge --snip`. It asks the running Forge for a snip,
 or starts Forge when it is not running. The same command works on every system.
 
-## 17. Preferences
+## 17. Mind maps
+
+A mind map is a free canvas for ideas: drop them anywhere, connect what belongs together,
+close the file and carry on later. Nothing is laid out for you, unlike a flowchart.
+File > New Mind Map starts one; save it as a `.forgemap` file. Opening a `.forgemap` file
+shows the map.
+
+- **Add an idea:** double-click empty canvas and type. `Enter` keeps the text,
+  `Shift+Enter` starts a new line, `Esc` cancels. A new idea you leave empty disappears.
+- **Edit:** double-click an idea, or select it and press `Enter` or `F2`.
+- **Connect:** point at an idea and four dots appear around it. Drag a dot onto another
+  idea to connect them, or onto empty canvas for a new connected idea. `Tab` adds a
+  connected idea beside the selected one (also while typing, to keep going).
+  Connections have no direction.
+- **Move:** drag ideas wherever you like. Drag on empty canvas to select several. Arrow
+  keys nudge the selection (`Shift` for one pixel).
+- **Color:** keys `1` to `6` (no color, blue, green, yellow, red, purple), or the
+  right-click menu. Lines take the color of a colored idea.
+- **Link files, images and web pages:** drop files from your file manager onto the
+  canvas, or right-click an idea for *Link to File* or *Link to Web Address*. Images show
+  as a picture in the idea. Click the link line under an idea (or `Ctrl`+click the idea)
+  to open it: text files open in Forge, other files in their own app, web pages in your
+  browser. A link to a file that is gone shows in red.
+- **Paste:** a screenshot (saved in an `images` folder next to the map, as in
+  Markdown), files, a web address, or a list of lines, which become one idea per line.
+  Copy and paste ideas within or between maps; their connections come along.
+- **Delete** (or `Backspace`) removes the selected ideas or connections.
+- **Move around:** scroll (two fingers on a trackpad), or drag with the middle mouse button
+  or with `Space` held down. Zoom with `Ctrl`+scroll, a pinch, or `+` and `-`; `0` shows the
+  whole map.
+- **Undo and redo** work for every change, as in any document.
+
+The file is readable JSON with one line per idea, so it works well in git and you can fix
+it by hand in the Text view. Links to files next to or below the map are stored relative to
+the map, so you can move the folder as a whole.
+
+## 18. Preferences
 
 Settings > Preferences (`Ctrl+,`). Changes show immediately; *Cancel* undoes them.
 
@@ -674,6 +750,7 @@ Settings > Preferences (`Ctrl+,`). Changes show immediately; *Cancel* undoes the
 | | Word wrap, whitespace and line endings, line numbers, highlight the current line |
 | | Rainbow brackets, rainbow indentation, live syntax checks |
 | | Autocomplete and after how many characters |
+| | Close brackets while typing (on by default), remove spaces at line ends when saving (off by default) |
 | Appearance | Theme (Forge Dark, Forge Blue, Forge Light or follow the system) and interface language (English or Nederlands) |
 | Session | Remember open tabs and unsaved text; use the system file dialogs |
 | Updates | Check for updates automatically, once a day at startup (on by default) |
@@ -681,7 +758,7 @@ Settings > Preferences (`Ctrl+,`). Changes show immediately; *Cancel* undoes the
 
 The interface language changes after a restart.
 
-## 18. Large files
+## 19. Large files
 
 Forge stays responsive with big files:
 
@@ -690,7 +767,7 @@ Forge stays responsive with big files:
 - Bracket colors and live checks stop above about 2 MB.
 - Previews are not rendered for documents above 20 million characters.
 
-## 19. Keyboard shortcuts
+## 20. Keyboard shortcuts
 
 | Action | Linux and Windows | macOS |
 |---|---|---|
@@ -720,7 +797,7 @@ Forge stays responsive with big files:
 | Snipping tool (also from other programs) | `Ctrl+Alt+Shift+S` | `Cmd+Option+Shift+S` |
 | Preferences | `Ctrl+,` | `Cmd+,` |
 
-## 20. Where Forge keeps its files
+## 21. Where Forge keeps its files
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
@@ -733,7 +810,7 @@ Set `FORGE_HOME=/some/folder` to keep everything in one folder instead.
 If something goes wrong, the log usually says why; please attach it when you report a
 problem.
 
-## 21. About Forge
+## 22. About Forge
 
 Help > Check for Updates looks for a new version right away (see section 1).
 

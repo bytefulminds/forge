@@ -51,6 +51,69 @@ LIGHT_STEP = 20  # from one light to the next
 LIGHT_MARGIN = 12  # from the window edge to the first light
 STATUS_ICON_SIZE = 14  # unsaved / saved / reloaded, in front of the title
 
+
+def mac_double_click_action() -> str:
+    """What double-clicking a title bar does on this Mac: "Maximize" (zoom,
+    called Fill in newer macOS), "Minimize" or "None" (System Settings >
+    Desktop & Dock). Elsewhere always "Maximize"."""
+    if not IS_MAC:
+        return "Maximize"
+    import ctypes
+    import ctypes.util
+
+    try:
+        cf = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation") or "")
+        cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+        cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+        cf.CFPreferencesCopyAppValue.restype = ctypes.c_void_p
+        cf.CFPreferencesCopyAppValue.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        cf.CFStringGetCString.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_char_p,
+            ctypes.c_long,
+            ctypes.c_uint32,
+        ]
+        cf.CFGetTypeID.argtypes = [ctypes.c_void_p]
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+        utf8 = 0x08000100
+        key = cf.CFStringCreateWithCString(None, b"AppleActionOnDoubleClick", utf8)
+        domain = cf.CFStringCreateWithCString(None, b"kCFPreferencesAnyApplication", utf8)
+        value = cf.CFPreferencesCopyAppValue(key, domain)
+        cf.CFRelease(key)
+        cf.CFRelease(domain)
+        if not value:
+            return "Maximize"
+        buffer = ctypes.create_string_buffer(64)
+        ok = cf.CFGetTypeID(value) == cf.CFStringGetTypeID() and cf.CFStringGetCString(
+            value, buffer, 64, utf8
+        )
+        cf.CFRelease(value)
+        text = buffer.value.decode() if ok else ""
+        return text if text in ("Maximize", "Minimize", "None") else "Maximize"
+    except (OSError, AttributeError):
+        return "Maximize"
+
+
+def zoomed_geometry(current: QRect, available: QRect) -> QRect:
+    """The frame a zoom gives: the whole usable screen (menu bar and Dock excluded)."""
+    return QRect(available)
+
+
+def expanded_to_edges(current: QRect, available: QRect, edges: Qt.Edge) -> QRect:
+    """``current`` with the double-clicked ``edges`` moved to the screen's edges,
+    as macOS does when you double-click a window edge or corner."""
+    result = QRect(current)
+    if edges & Qt.Edge.LeftEdge:
+        result.setLeft(available.left())
+    if edges & Qt.Edge.RightEdge:
+        result.setRight(available.right())
+    if edges & Qt.Edge.TopEdge:
+        result.setTop(available.top())
+    if edges & Qt.Edge.BottomEdge:
+        result.setBottom(available.bottom())
+    return result
+
+
 _LIGHT_COLORS = {CLOSE: tokens.MAC_CLOSE, MINIMIZE: tokens.MAC_MINIMIZE, MAXIMIZE: tokens.MAC_ZOOM}
 
 
@@ -237,6 +300,7 @@ class TitleBar(QWidget):
         super().__init__(parent or window)
         self._window = window
         self._drag_offset: QPoint | None = None
+        self._unzoomed: QRect | None = None  # the frame before a macOS zoom
         self.button_layout = layout_spec or window_buttons.current()
         self.setObjectName("titleBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -352,10 +416,35 @@ class TitleBar(QWidget):
             self.toggle_maximized()
 
     def toggle_maximized(self) -> None:
-        if self._window.isMaximized():
+        if IS_MAC:
+            self.toggle_zoom()
+        elif self._window.isMaximized():
             self._window.showNormal()
         else:
             self._window.showMaximized()
+
+    def toggle_zoom(self) -> None:
+        """macOS zoom by hand: showMaximized does nothing for a frameless window
+        there. Zoom fills the usable screen; zooming again restores the frame."""
+        window = self._window
+        screen = window.screen()
+        if screen is None:
+            return
+        available = screen.availableGeometry()
+        zoomed = zoomed_geometry(window.geometry(), available)
+        if self._unzoomed is not None and window.geometry() == zoomed:
+            window.setGeometry(self._unzoomed)
+            self._unzoomed = None
+        else:
+            self._unzoomed = window.geometry()
+            window.setGeometry(zoomed)
+
+    def double_clicked(self) -> None:
+        action = mac_double_click_action()
+        if action == "Minimize":
+            self._window.showMinimized()
+        elif action == "Maximize":
+            self.toggle_maximized()
 
     def update_state(self) -> None:
         button = self.max_button
@@ -404,7 +493,8 @@ class TitleBar(QWidget):
 
     def mouseDoubleClickEvent(self, event: QMouseEvent | None) -> None:
         if event is not None and event.button() == Qt.MouseButton.LeftButton:
-            self.toggle_maximized()
+            self._drag_offset = None
+            self.double_clicked()
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
@@ -498,6 +588,12 @@ class EdgeResizer(QObject):
                 return True
             if event.buttons() == Qt.MouseButton.NoButton:
                 self._update_cursor(self._edges(event.globalPosition().toPoint()))
+        elif event.type() == QEvent.Type.MouseButtonDblClick and isinstance(event, QMouseEvent):
+            edges = self._edges(event.globalPosition().toPoint())
+            if event.button() == Qt.MouseButton.LeftButton and edges != Qt.Edge(0):
+                self._resize_edges = Qt.Edge(0)
+                self.expand(edges)
+                return True
         elif event.type() == QEvent.Type.MouseButtonPress and isinstance(event, QMouseEvent):
             if event.button() == Qt.MouseButton.LeftButton:
                 global_pos = event.globalPosition().toPoint()
@@ -518,6 +614,21 @@ class EdgeResizer(QObject):
         elif event.type() == QEvent.Type.Leave and obj is self._window:
             self._update_cursor(Qt.Edge(0))
         return False
+
+    def expand(self, edges: Qt.Edge) -> None:
+        """Double-click on an edge: macOS moves that edge (a corner: both) to
+        the screen edge; Windows stretches the window from top to bottom when
+        the top or bottom edge is double-clicked. Linux desktops do nothing."""
+        screen = self._window.screen()
+        if screen is None:
+            return
+        if not IS_MAC:
+            if sys.platform != "win32" or not edges & (Qt.Edge.TopEdge | Qt.Edge.BottomEdge):
+                return
+            edges = Qt.Edge.TopEdge | Qt.Edge.BottomEdge
+        self._window.setGeometry(
+            expanded_to_edges(self._window.geometry(), screen.availableGeometry(), edges)
+        )
 
     def _resize_to(self, global_pos: QPoint) -> None:
         geometry = QRect(self._start_geometry)

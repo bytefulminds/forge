@@ -15,7 +15,7 @@ from importlib import resources
 from pathlib import Path
 
 from PyQt6 import sip
-from PyQt6.QtCore import QPointF, QUrl
+from PyQt6.QtCore import QPointF, QRect, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -84,6 +84,23 @@ function forgeScroll(ratio) {
 }
 
 let copies = 0;
+// Double-click a block to edit its Markdown; Forge opens an editor over it.
+document.addEventListener('dblclick', event => {
+  const block = event.target.closest('[data-line]');
+  if (!block || event.target.closest('a, input')) return;
+  event.preventDefault();
+  const r = block.getBoundingClientRect();
+  const [start, end] = block.dataset.line.split('-');
+  document.title = ['forge-edit', start, end, Math.round(r.left), Math.round(r.top),
+    Math.round(r.width), Math.round(r.height), copies++].join(':');
+});
+// Ticking a task box changes [ ] into [x] in the document.
+document.addEventListener('change', event => {
+  const box = event.target.closest('input.task-list-item-checkbox');
+  const item = box && box.closest('li[data-line]');
+  if (!item) return;
+  document.title = ['forge-task', item.dataset.line.split('-')[0], copies++].join(':');
+});
 document.addEventListener('click', event => {
   const link = event.target.closest('a');
   if (!link) return;
@@ -194,8 +211,16 @@ class WebMarkdownPreview(Preview):
         if not self._alive():
             return
         parts = title.split(":")
-        if len(parts) == 3 and parts[0] == COPY_SCHEME and parts[1].isdigit():
-            copy_code_block(self._text, int(parts[1]))
+        numbers = [int(p) for p in parts[1:] if p.lstrip("-").isdigit()]
+        if len(numbers) != len(parts) - 1:
+            return
+        if parts[0] == COPY_SCHEME and len(numbers) == 2:
+            copy_code_block(self._text, numbers[0])
+        elif parts[0] == "forge-edit" and len(numbers) == 7:
+            start, end, left, top, width, height, _click = numbers
+            self.edit_requested.emit(start, end, QRect(left, top, width, height))
+        elif parts[0] == "forge-task" and len(numbers) == 2:
+            self.task_toggled.emit(numbers[0])
 
     def _page_scrolled(self, _position: QPointF) -> None:
         # The page knows its full height; ask it for the position as a ratio.

@@ -2,11 +2,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import QMainWindow
 from pytestqt.qtbot import QtBot
 
+from forge.core.settings import Settings
 from forge.ui import window_buttons as wb
+from forge.ui.main_window import MainWindow
 from forge.ui.title_bar import TitleBar
 
 
@@ -63,3 +66,40 @@ def test_title_bar_follows_the_layout(qtbot: QtBot) -> None:
 
     gnome = TitleBar(window, _icon(), layout_spec=wb.ButtonLayout((), ("close",)))
     assert gnome.min_button is None and gnome.close_button is not None
+
+
+def test_edges_expand_to_the_screen_edges() -> None:
+    from PyQt6.QtCore import QRect, Qt
+
+    from forge.ui.title_bar import expanded_to_edges
+
+    screen = QRect(0, 25, 1440, 850)  # below the menu bar, above the Dock
+    window = QRect(200, 200, 600, 400)
+    assert expanded_to_edges(window, screen, Qt.Edge.RightEdge) == QRect(200, 200, 1240, 400)
+    assert expanded_to_edges(window, screen, Qt.Edge.TopEdge) == QRect(200, 25, 600, 575)
+    corner = expanded_to_edges(window, screen, Qt.Edge.BottomEdge | Qt.Edge.LeftEdge)
+    assert corner == QRect(0, 200, 800, 675)
+
+
+def test_mac_zoom_fills_the_screen_and_restores(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PyQt6.QtCore import QRect
+
+    from forge.ui import title_bar
+
+    monkeypatch.setattr(title_bar, "IS_MAC", True)
+    monkeypatch.setattr(title_bar, "mac_double_click_action", lambda: "Maximize")
+    window = MainWindow(Settings())
+    qtbot.addWidget(window)
+    window.show()
+    window.setGeometry(QRect(100, 100, 700, 500))
+    available = window.screen().availableGeometry()  # type: ignore[union-attr]
+    bar = window.header.title_bar
+    bar.double_clicked()
+    assert window.geometry() == available
+    bar.double_clicked()
+    assert window.geometry() == QRect(100, 100, 700, 500)
+    monkeypatch.setattr(title_bar, "mac_double_click_action", lambda: "None")
+    bar.double_clicked()
+    assert window.geometry() == QRect(100, 100, 700, 500)

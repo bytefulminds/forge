@@ -67,7 +67,7 @@ from forge.extensions.api import EditorHandle
 from forge.i18n.catalog import LANGUAGES
 from forge.i18n.translator import current_language, tr
 from forge.themes.theme import SYSTEM_THEME_ID, THEME_CHOICES, Theme, get_theme
-from forge.ui import file_dialogs, message_box
+from forge.ui import file_dialogs, image_paste, message_box
 from forge.ui.appearance import apply_theme as apply_app_theme
 from forge.ui.appearance import round_popup_menus, system_prefers_dark
 from forge.ui.document_page import DocumentPage
@@ -79,6 +79,7 @@ from forge.ui.format_menus import EncodingMenu, EolMenu
 from forge.ui.goto_dialog import GoToLineDialog
 from forge.ui.icons import status_pixmap
 from forge.ui.language_picker import LanguageMenu
+from forge.ui.mindmap import empty_map_text
 from forge.ui.notice_bar import Notice, NoticeBar
 from forge.ui.preferences import PreferencesDialog, theme_label
 from forge.ui.status_bar import ForgeStatusBar
@@ -332,11 +333,14 @@ class MainWindow(QMainWindow):
         tab.selectionChanged.connect(lambda t=tab: self._on_cursor_moved(t))
         tab.files_dropped.connect(self.open_paths)
         tab.SCN_CHARADDED.connect(lambda ch, t=tab: self._on_char_added(t, ch))
+        tab.paste_handler = partial(self._paste_image, tab)
         tab.diagnostic_changed.connect(lambda t=tab: self._on_diagnostic_changed(t))
         tab.context_menu_hook = self.extension_host.extend_context_menu
         tab.textChanged.connect(self._mark_session_changed)
         page = DocumentPage(tab, self.theme, self._toolbar_items)
         page.toolbar.mode_chosen.connect(lambda mode, t=tab: self.set_view_mode(t, mode))
+        page.open_requested.connect(self.open_path)
+        page.save_first = partial(self._save_for_preview, tab)
         page.toolbar.wrap_toggled.connect(self._view_actions["wrap"].setChecked)
         page.toolbar.set_wrap(self.settings.editor.word_wrap)
         page.toolbar.setVisible(self.settings.editor.show_toolbar)
@@ -456,7 +460,8 @@ class MainWindow(QMainWindow):
         self._update_document_state(tab)
 
     def _update_document_state(self, tab: DocumentTab) -> None:
-        """Amber dot: unsaved changes. Blue arrows: just reloaded because the
+        """Red cross: the file was deleted, moved or renamed outside Forge.
+        Amber dot: unsaved changes. Blue arrows: just reloaded because the
         file changed outside Forge. Green check: saved."""
         title_bar = getattr(self, "title_bar", None)
         if title_bar is None:
@@ -465,7 +470,13 @@ class MainWindow(QMainWindow):
         reloaded = tab.reloaded_at is not None and (
             time.monotonic() - tab.reloaded_at < RELOADED_SECONDS
         )
-        if tab.is_dirty or (tab.doc.is_untitled and tab.length() > 0):
+        if tab.missing_on_disk and tab.doc.path is not None:
+            kind, icon, color = "missing", "circle-x", theme.error
+            tooltip = tr(
+                "Deleted, moved or renamed outside Forge. Your text is kept; save to "
+                "write it to disk again."
+            )
+        elif tab.is_dirty or (tab.doc.is_untitled and tab.length() > 0):
             kind, icon, color = "unsaved", "dot", theme.warning
             tooltip = tr("Unsaved changes")
         elif reloaded and tab.reloaded_at is not None:
@@ -583,6 +594,31 @@ class MainWindow(QMainWindow):
 
     def new_document(self) -> DocumentTab:
         return self._add_tab(Document(untitled_index=self._next_untitled_index()))
+
+    def new_mind_map(self) -> DocumentTab:
+        """An empty mind map, shown as the map (save it as a .forgemap file)."""
+        replace = self._single_pristine_untitled()
+        tab = self.new_document()
+        tab.set_language(language_by_id("forgemap"))
+        tab.setText(empty_map_text())
+        tab.setModified(False)
+        tab.SendScintilla(DocumentTab.SCI_EMPTYUNDOBUFFER)
+        if replace is not None:
+            self._remove_tab(replace)
+        page = self.page_of(tab)
+        if page.mode != "preview":
+            self.set_view_mode(tab, "preview")
+        page.refresh()
+        return tab
+
+    def _save_for_preview(self, tab: DocumentTab) -> Path | None:
+        """A preview needs the document saved (a pasted image needs a folder)."""
+        if tab.doc.path is None:
+            self.status.showMessage(
+                tr("Save the document first, so Forge knows where to put the image."), 6000
+            )
+            self.save_as(tab)
+        return tab.doc.path
 
     def open_dialog(self) -> None:
         files = file_dialogs.get_open_files(self, tr("Open"), str(self._dialog_dir()))
@@ -804,6 +840,8 @@ class MainWindow(QMainWindow):
                     return
 
     def _write(self, tab: DocumentTab, path: Path) -> bool:
+        if self.settings.editor.trim_on_save and tab.language.id != "markdown":
+            tab.trim_trailing_whitespace()
         try:
             save_text(path, tab.text(), tab.doc.encoding)
         except UnicodeEncodeError:
@@ -826,6 +864,7 @@ class MainWindow(QMainWindow):
             )
             return False
         tab.reloaded_at = None
+        tab.missing_on_disk = False
         tab.setModified(False)
         if path == tab.doc.path:
             self.watcher.remember(path)
@@ -1090,6 +1129,7 @@ class MainWindow(QMainWindow):
 
     def _on_changed_on_disk(self, path: Path) -> None:
         for tab in self._tabs_for(path):
+            tab.missing_on_disk = False  # back on disk (restored, or written again)
             if tab.loading:
                 continue
             if not tab.is_dirty:
@@ -1118,7 +1158,10 @@ class MainWindow(QMainWindow):
     def _on_deleted_on_disk(self, path: Path) -> None:
         for tab in self._tabs_for(path):
             # The text only exists in Forge now.
+            tab.missing_on_disk = True
             tab.setModified(True)
+            if tab is self.current_tab():
+                self._update_document_state(tab)
             self._set_notice(
                 tab,
                 Notice(
@@ -1134,6 +1177,41 @@ class MainWindow(QMainWindow):
                     ],
                 ),
             )
+
+    def _paste_image(self, tab: DocumentTab) -> bool:
+        """An image on the clipboard, pasted into Markdown: save it in images/
+        next to the document and insert a reference. False: paste as usual."""
+        if tab.language.id == "forgemap" and tab.page is not None:
+            canvas = getattr(self.page_of(tab).preview, "canvas", None)
+            if canvas is not None and self.page_of(tab).mode != "text":
+                canvas.paste()  # images, files and lists become ideas
+                return True
+        if tab.language.id != "markdown" or tab.isReadOnly():
+            return False
+        image = image_paste.clipboard_image()
+        if image is None:
+            return False
+        if tab.doc.path is None:
+            self.status.showMessage(
+                tr("Save the document first, so Forge knows where to put the image."), 6000
+            )
+            if not self.save_as(tab) or tab.doc.path is None:
+                return True
+        document = tab.doc.path
+        saved = image_paste.save_image(document, image)
+        if saved is None:
+            message_box.warning(
+                self,
+                APP_NAME,
+                tr("Could not save the image in {folder}.", folder=str(document.parent / "images")),
+            )
+            return True
+        alt = tab.selectedText() or image_paste.default_alt()
+        tab.replaceSelectedText(image_paste.markdown_reference(document, saved, alt))
+        self.status.showMessage(
+            tr("Image saved as {path}.", path=saved.relative_to(document.parent).as_posix()), 6000
+        )
+        return True
 
     def _discard_tab(self, tab: DocumentTab) -> None:
         self._remove_tab(tab)
@@ -1615,6 +1693,7 @@ class MainWindow(QMainWindow):
         file_menu = bar.addMenu(tr("&File"))
         assert file_menu is not None
         self._action(file_menu, tr("&New"), self.new_document, sk.New)
+        self._action(file_menu, tr("New &Mind Map"), self.new_mind_map)
         self._action(file_menu, tr("&Open..."), self.open_dialog, sk.Open)
         file_menu.addSeparator()
         self._action(file_menu, tr("&Save"), self.save, sk.Save)

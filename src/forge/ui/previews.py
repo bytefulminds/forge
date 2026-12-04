@@ -1,4 +1,4 @@
-"""Rendered views of a document: Markdown, CSV table and JSON tree."""
+"""Rendered views of a document: Markdown, CSV table, JSON tree and mind map."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import logging
 import os
 from pathlib import Path
 
-from PyQt6.QtCore import QAbstractTableModel, QModelIndex, QObject, Qt, QUrl, pyqtSignal
+from PyQt6.QtCore import QAbstractTableModel, QModelIndex, QObject, QRect, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -31,7 +31,7 @@ CODE_FONT = "JetBrains Mono"
 
 # Larger documents are not rendered (the text view stays fast).
 MAX_PREVIEW_CHARS = 20_000_000
-PREVIEW_LANGUAGES = ("markdown", "csv", "json")
+PREVIEW_LANGUAGES = ("markdown", "csv", "json", "forgemap")
 
 
 class Preview(QStackedWidget):
@@ -40,6 +40,19 @@ class Preview(QStackedWidget):
     # The user scrolled the preview: position from 0.0 (top) to 1.0 (bottom),
     # so the editor can follow (split view).
     scrolled = pyqtSignal(float)
+    # Markdown: a block was double-clicked to edit source lines start..end
+    # (end exclusive), shown at the rect (preview coordinates).
+    edit_requested = pyqtSignal(int, int, QRect)
+    # Markdown: the task box on this source line was ticked or cleared.
+    task_toggled = pyqtSignal(int)
+    # Previews that edit the document (the mind map): the new document text.
+    text_edited = pyqtSignal(str)
+    # Undo (False) or redo (True) asked for while the preview has the focus.
+    undo_requested = pyqtSignal(bool)
+    # A file to open in Forge (a Path).
+    open_requested = pyqtSignal(object)
+    # Refresh at once when the text changes, not after a pause.
+    live = False
 
     def shutdown(self) -> None:
         """Called before the preview is deleted (the browser preview stops
@@ -253,4 +266,8 @@ def create_preview(language_id: str, theme: Theme) -> Preview | None:
         return CsvPreview()
     if language_id == "json":
         return JsonPreview()
+    if language_id == "forgemap":
+        from forge.ui.mindmap import MindMapPreview
+
+        return MindMapPreview(theme)
     return None

@@ -335,8 +335,10 @@ def test_deleted_file_keeps_text_and_marks_dirty(qtbot: QtBot, tmp_path: Path) -
     qtbot.waitUntil(lambda: tab.notice is not None, timeout=3000)
     assert tab.is_dirty
     assert tab.text() == "keep me\n"
+    assert window.title_bar.status_kind == "missing"  # red cross, not the amber dot
     window.notice_bar.buttons[0].click()  # Save
     assert file.read_text() == "keep me\n"
+    assert window.title_bar.status_kind == "saved"
 
 
 def test_own_save_is_not_an_external_change(qtbot: QtBot, tmp_path: Path) -> None:
@@ -861,3 +863,77 @@ def test_status_bar_delimiter_follows_typing(qtbot: QtBot) -> None:
     tab.setCursorPosition(1, 0)
     window.status.update_position(tab)
     assert window.status.delimiter.text() == "Semicolon"
+
+
+def test_trim_on_save_skips_markdown(qtbot: QtBot, tmp_path: Path) -> None:
+    text_file = tmp_path / "notes.txt"
+    text_file.write_text("a  \n\tb\t\n  \nc\n", newline="")
+    markdown = tmp_path / "notes.md"
+    markdown.write_text("line one  \nline two\n", newline="")
+    window = make_window(qtbot)
+    window.settings.editor.trim_on_save = True
+    tab = window.open_path(text_file)
+    assert tab is not None
+    tab.setCursorPosition(1, 2)
+    tab.insert("x")  # make it dirty
+    assert window.save(tab)
+    assert text_file.read_text() == "a\n\tbx\n\nc\n"
+    tab.undo()  # trimming is one undo step
+    assert tab.text().startswith("a  \n\tbx\t\n")
+    md = window.open_path(markdown)
+    assert md is not None
+    md.setCursorPosition(0, 0)
+    md.insert("#")
+    assert window.save(md)
+    assert markdown.read_text() == "#line one  \nline two\n"  # the line break stays
+
+
+def test_pasting_an_image_into_markdown_saves_it_next_to_the_document(
+    qtbot: QtBot, tmp_path: Path
+) -> None:
+    from PyQt6.QtGui import QColor, QImage
+    from PyQt6.QtWidgets import QApplication
+
+    doc = tmp_path / "my notes.md"
+    doc.write_text("# Notes\n", newline="")
+    window = make_window(qtbot)
+    tab = window.open_path(doc)
+    assert tab is not None
+    tab.setCursorPosition(1, 0)
+    image = QImage(30, 20, QImage.Format.Format_ARGB32)
+    image.fill(QColor(200, 10, 10))
+    clipboard = QApplication.clipboard()
+    assert clipboard is not None
+    clipboard.setImage(image)
+    tab.paste()
+    saved = list((tmp_path / "images").glob("my notes-*.png"))
+    assert len(saved) == 1 and QImage(str(saved[0])).size() == image.size()
+    assert f"![Screenshot](images/{saved[0].name.replace(' ', '%20')})" in tab.text()
+    tab.paste()  # a second paste gets its own file
+    assert len(list((tmp_path / "images").glob("*.png"))) == 2
+
+    clipboard.setText("plain text")
+    tab.paste()
+    assert tab.text().endswith("plain text")  # text pastes as text
+
+    (tmp_path / "x.txt").write_text("")
+    other = window.open_path(tmp_path / "x.txt")
+    assert other is not None
+    clipboard.setImage(image)
+    other.paste()
+    assert not other.text()  # not Markdown: no image files
+    assert len(list((tmp_path / "images").glob("*.png"))) == 2
+
+
+def test_image_names_never_overwrite(tmp_path: Path) -> None:
+    from datetime import datetime
+
+    from forge.ui import image_paste
+
+    doc = tmp_path / "a.md"
+    now = datetime(2026, 12, 4, 15, 30, 12)
+    first = image_paste.image_path(doc, now)
+    assert first == tmp_path / "images" / "a-20261204-153012.png"
+    first.parent.mkdir()
+    first.write_bytes(b"x")
+    assert image_paste.image_path(doc, now).name == "a-20261204-153012-2.png"

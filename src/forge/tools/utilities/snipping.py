@@ -235,6 +235,7 @@ class Snipper(QObject):
         self.api = api
         self.options = options
         self.annotator: Annotator | None = None
+        self.force = False  # "Try Anyway": skip the permission check
         window = api.window
         # Started from the global shortcut while Forge was minimized or hidden:
         # it goes back there after the annotation window closes.
@@ -249,22 +250,43 @@ class Snipper(QObject):
             self.deleteLater()
             return
         Snipper.running = self
-        if not capture.mac_capture_allowed():
-            self.api.inform(
-                tr("Screen Recording"),
-                tr(
-                    "macOS needs your permission before Forge can take screenshots. "
-                    "Allow Forge under System Settings > Privacy & Security > "
-                    "Screen Recording, then start Forge again. When you run Forge "
-                    "from source, allow the terminal or IDE that starts it instead."
-                ),
-            )
+        if not self.force and not capture.mac_capture_allowed():
+            self._ask_permission()
             self._done()
             return
         if self.options.hide and not self.was_minimized:
             self.api.window.hide()
         wait = self.options.delay * 1000 + (HIDE_SETTLE_MS if self.options.hide else 0)
         QTimer.singleShot(max(1, wait), self._grab)
+
+    def _ask_permission(self) -> None:
+        """macOS says no: explain, with a way to the setting and a way around.
+
+        macOS only notices a new permission after Forge restarts, and it ties the
+        permission to this exact build: after an update the old switch in
+        System Settings may look on but no longer count.
+        """
+        api, options = self.api, self.options
+
+        def try_anyway() -> None:
+            snipper = Snipper(api, options)
+            snipper.force = True
+            snipper.start()
+
+        api.notify(
+            tr(
+                "macOS has not given Forge permission to record the screen. Turn on Forge "
+                "under Privacy & Security > Screen & System Audio Recording, then quit and "
+                "reopen Forge. Already on? Remove Forge from that list with -, add it again "
+                "with +, and reopen Forge. Running Forge from source? Allow your terminal "
+                "or IDE instead."
+            ),
+            "warning",
+            [
+                (tr("Open Settings"), capture.open_screen_recording_settings),
+                (tr("Try Anyway"), try_anyway),
+            ],
+        )
 
     def _grab(self) -> None:
         if self.options.area and sys.platform == "darwin":

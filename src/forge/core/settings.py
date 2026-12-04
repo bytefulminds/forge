@@ -39,6 +39,11 @@ class EditorSettings:
     check_syntax: bool = True
     autocomplete: bool = True
     autocomplete_threshold: int = 3
+    # Remove spaces and tabs at line ends when saving (not in Markdown, where
+    # two spaces at the end of a line are a line break).
+    trim_on_save: bool = False
+    # Add the closing bracket when typing { [ ( in languages with braces.
+    auto_close_brackets: bool = True
     # The per-document toolbar with language tools and view buttons.
     show_toolbar: bool = True
 

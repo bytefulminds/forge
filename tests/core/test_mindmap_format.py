@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from forge.core import mindmap as mm
+
+
+def test_round_trip_is_stable_and_readable() -> None:
+    mind_map = mm.MindMap(
+        [
+            mm.Card("c1", 0, 0, "Holiday", "blue"),
+            mm.Card("c2", 260.4, -60, "Flights\nby train?", link="notes/flights.md"),
+        ],
+        [mm.Line("c1", "c2")],
+    )
+    text = mm.dump(mind_map)
+    assert text.endswith("}\n")
+    assert '{"id": "c2", "x": 260, "y": -60, "text": "Flights\\nby train?"' in text
+    again = mm.parse(text)
+    assert mm.dump(again) == text
+    assert again.cards[1].link == "notes/flights.md"
+    assert again.lines == [mm.Line("c1", "c2")]
+
+
+def test_empty_text_is_an_empty_map_and_bad_json_says_where() -> None:
+    assert mm.parse("  \n") == mm.MindMap()
+    with pytest.raises(mm.MapError, match="line 2"):
+        mm.parse('{\n  "cards": [}')
+    with pytest.raises(mm.MapError):
+        mm.parse("[1, 2]")
+
+
+def test_reading_forgives_what_hands_may_break() -> None:
+    text = """{"cards": [
+        {"id": "a", "x": "left", "text": 5, "color": "pink"},
+        {"id": "a", "text": "twice"},
+        {"text": "no id"},
+        {"id": "b"}
+    ], "lines": [
+        {"from": "a", "to": "b"}, {"from": "b", "to": "a"},
+        {"from": "a", "to": "a"}, {"from": "a", "to": "gone"}
+    ], "extra": true}"""
+    mind_map = mm.parse(text)
+    assert [c.id for c in mind_map.cards] == ["a", "b"]
+    assert mind_map.cards[0] == mm.Card("a", 0.0, 0.0, "5", "default")
+    assert mind_map.lines == [mm.Line("a", "b")]
+
+
+def test_new_ids_never_clash() -> None:
+    mind_map = mm.MindMap([mm.Card("c2"), mm.Card("c3")])
+    assert mind_map.new_id() == "c4"
+
+
+def test_links_are_relative_next_to_the_map(tmp_path: Path) -> None:
+    map_path = tmp_path / "ideas.forgemap"
+    inside = tmp_path / "images" / "shot.png"
+    outside = tmp_path.parent / "elsewhere.md"
+    assert mm.link_for(inside, map_path) == "images/shot.png"
+    assert mm.link_for(outside, map_path) == outside.resolve().as_posix()
+    assert mm.resolve_link("images/shot.png", map_path) == inside
+    assert mm.resolve_link("images/shot.png", None) is None
+    assert mm.resolve_link("https://example.com", map_path) is None
+    assert mm.is_image("images/shot.PNG") and not mm.is_image("https://x.com/a.png")
+    assert mm.link_label("https://docs.example.com/page") == "docs.example.com"
+    assert mm.link_label("images/shot.png") == "shot.png"
