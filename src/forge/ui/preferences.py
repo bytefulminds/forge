@@ -30,6 +30,7 @@ from forge.i18n.translator import current_language, tr
 from forge.themes.theme import SYSTEM_THEME_ID, THEME_CHOICES
 from forge.ui import global_hotkey
 from forge.ui.framed_dialog import FramedDialog
+from forge.ui.mindmap.toolbar import color_names
 
 DEFAULT_SNIP_KEY = "Ctrl+Alt+Shift+S"
 
@@ -130,6 +131,21 @@ class PreferencesDialog(FramedDialog):
         self.autocomplete_threshold.setSuffix(tr(" characters"))
         form.addRow(tr("Autocomplete"), self.autocomplete)
         form.addRow(tr("Suggest after"), self.autocomplete_threshold)
+        self.trim_on_save = QCheckBox(tr("Remove spaces at line ends when saving"), self)
+        self.trim_on_save.setToolTip(
+            tr("Not in Markdown, where two spaces at the end of a line make a line break.")
+        )
+        self.trim_on_save.setChecked(ed.trim_on_save)
+        form.addRow("", self.trim_on_save)
+        self.auto_close = QCheckBox(tr("Close brackets while typing"), self)
+        self.auto_close.setToolTip(
+            tr(
+                "In languages with braces, like JSON, C# and JavaScript, "
+                "an opening bracket gets its closing partner."
+            )
+        )
+        self.auto_close.setChecked(ed.auto_close_brackets)
+        form.addRow("", self.auto_close)
 
         # Appearance ----------------------------------------------------------
         form.addRow(_section(tr("Appearance")))
@@ -144,7 +160,19 @@ class PreferencesDialog(FramedDialog):
         self.language.setCurrentIndex(
             max(0, self.language.findData(self.settings.appearance.language))
         )
+        self.code_color = QComboBox(self)
+        self.code_color.addItem(tr("Theme color"), "")
+        for color, name in color_names().items():
+            if color != "default":
+                self.code_color.addItem(name, color)
+        self.code_color.setCurrentIndex(
+            max(0, self.code_color.findData(self.settings.appearance.inline_code_color))
+        )
+        self.code_color.setToolTip(
+            tr("The color of `inline code` in the Markdown preview. Code blocks keep their colors.")
+        )
         form.addRow(tr("Theme"), self.theme)
+        form.addRow(tr("Inline code color"), self.code_color)
         form.addRow(tr("Interface language"), self.language)
         self.restart_note = QLabel(tr("The interface language changes after restarting Forge."))
         self.restart_note.setObjectName("prefNote")
@@ -229,7 +257,7 @@ class PreferencesDialog(FramedDialog):
 
         for spin in (self.font_size, self.tab_width, self.autocomplete_threshold):
             spin.valueChanged.connect(self._changed)
-        for combo in (self.font_family, self.indent, self.theme, self.language):
+        for combo in (self.font_family, self.indent, self.theme, self.code_color, self.language):
             combo.currentIndexChanged.connect(self._changed)
         for box in (
             self.word_wrap,
@@ -240,6 +268,8 @@ class PreferencesDialog(FramedDialog):
             self.rainbow_indentation,
             self.check_syntax,
             self.autocomplete,
+            self.trim_on_save,
+            self.auto_close,
             self.remember_session,
             self.native_dialogs,
             self.check_updates,
@@ -264,8 +294,11 @@ class PreferencesDialog(FramedDialog):
         ed.check_syntax = self.check_syntax.isChecked()
         ed.autocomplete = self.autocomplete.isChecked()
         ed.autocomplete_threshold = self.autocomplete_threshold.value()
+        ed.trim_on_save = self.trim_on_save.isChecked()
+        ed.auto_close_brackets = self.auto_close.isChecked()
         self.settings.appearance.theme = str(self.theme.currentData())
         self.settings.appearance.language = str(self.language.currentData())
+        self.settings.appearance.inline_code_color = str(self.code_color.currentData())
         self.settings.general.remember_session = self.remember_session.isChecked()
         self.settings.general.native_file_dialogs = self.native_dialogs.isChecked()
         self.settings.updates.check_automatically = self.check_updates.isChecked()

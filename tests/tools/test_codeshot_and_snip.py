@@ -322,3 +322,50 @@ def test_annotation_window_is_brought_forward(qtbot: QtBot) -> None:
     annotator.exec()
     qtbot.waitUntil(lambda: len(raised) == len(BRING_FORWARD_MS), timeout=3000)
     annotator.dialog.close()
+
+
+def test_without_permission_a_notice_offers_settings_and_try_anyway(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from forge.extensions.api import ForgeAPI
+    from forge.tools.utilities import capture, snipping
+    from forge.tools.utilities.annotate import Annotator
+
+    window = make_window(qtbot)
+    fake = QPixmap(20, 20)
+    fake.fill(QColor(5, 5, 5))
+    monkeypatch.setattr(capture, "grab", lambda _screen: fake)
+    monkeypatch.setattr(capture, "is_wayland", lambda: False)
+    monkeypatch.setattr(capture, "mac_capture_allowed", lambda ask=True: False)
+    notices: list[tuple[str, list[tuple[str, object]]]] = []
+    monkeypatch.setattr(
+        ForgeAPI,
+        "notify",
+        lambda _s, text, kind="info", actions=None: notices.append((text, actions)),
+    )
+    opened: list[bool] = []
+    monkeypatch.setattr(Annotator, "exec", lambda self: opened.append(True) or 0)
+    api = window.extension_host.api("forge.utilities")
+    snipping.Snipper(api, snipping.SnipOptions(False, 0, False)).start()
+    assert notices and not opened and snipping.Snipper.running is None
+    labels = [label for label, _run in notices[0][1]]
+    assert labels == ["Open Settings", "Try Anyway"]
+    dict(notices[0][1])["Try Anyway"]()  # type: ignore[operator]
+    qtbot.waitUntil(lambda: bool(opened), timeout=3000)
+
+
+def test_annotator_inserts_into_the_open_markdown_document(qtbot: QtBot, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from forge.tools.utilities.annotate import Annotator
+
+    doc = tmp_path / "guide.md"
+    doc.write_text("Intro\n")
+    window = make_window(qtbot)
+    tab = window.open_path(doc)
+    assert tab is not None
+    tab.setCursorPosition(1, 0)
+    shot = QPixmap(40, 30)
+    shot.fill(QColor(0, 0, 200))
+    annotator = Annotator(window.extension_host.api("forge.utilities"), shot)
+    annotator.insert_in_document()
+    (saved,) = (tmp_path / "images").glob("guide-*.png")
+    assert f"](images/{saved.name})" in tab.text()

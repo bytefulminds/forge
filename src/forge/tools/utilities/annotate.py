@@ -547,6 +547,16 @@ class Annotator:
         save = QPushButton(tr("Save PNG..."), body)
         save.clicked.connect(self.save)
         buttons.addButton(save, QDialogButtonBox.ButtonRole.ActionRole)
+        # Straight into the Markdown document or mind map that is open: saved in
+        # its images folder.
+        editor = api.active_editor()
+        if editor is not None and editor.language_id in ("markdown", "forgemap"):
+            insert = QPushButton(tr("Insert in {name}", name=editor.title), body)
+            insert.setToolTip(
+                tr("Save the image in the images folder next to the document and link it")
+            )
+            insert.clicked.connect(self.insert_in_document)
+            buttons.addButton(insert, QDialogButtonBox.ButtonRole.ActionRole)
         ok = buttons.addButton(QDialogButtonBox.StandardButton.Ok)
         assert ok is not None
         ok.setText(tr("Copy"))
@@ -961,6 +971,15 @@ class Annotator:
         self.result = self.render()
         self.api.copy_image(self.result)
         self.api.status(tr("Screenshot copied. Paste it where you like."))
+        self.dialog.accept()
+
+    def insert_in_document(self) -> None:
+        """Copy, then paste into the open document or map (which saves the image)."""
+        editor = self.api.active_editor()
+        self.result = self.render()
+        self.api.copy_image(self.result)
+        if editor is not None:
+            editor.widget.paste()
         self.dialog.accept()
 
     def save(self) -> None:

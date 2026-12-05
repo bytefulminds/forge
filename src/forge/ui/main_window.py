@@ -17,6 +17,7 @@ from PyQt6.QtGui import (
     QAction,
     QActionGroup,
     QCloseEvent,
+    QColor,
     QDesktopServices,
     QDragEnterEvent,
     QDropEvent,
@@ -43,6 +44,7 @@ from PyQt6.QtWidgets import (
 )
 
 from forge import APP_NAME
+from forge.core import map_images
 from forge.core.document import Document
 from forge.core.encoding import TextEncoding, can_encode, reinterpret
 from forge.core.eol import Eol
@@ -67,7 +69,7 @@ from forge.extensions.api import EditorHandle
 from forge.i18n.catalog import LANGUAGES
 from forge.i18n.translator import current_language, tr
 from forge.themes.theme import SYSTEM_THEME_ID, THEME_CHOICES, Theme, get_theme
-from forge.ui import file_dialogs, message_box
+from forge.ui import file_dialogs, image_paste, markdown_render, message_box
 from forge.ui.appearance import apply_theme as apply_app_theme
 from forge.ui.appearance import round_popup_menus, system_prefers_dark
 from forge.ui.document_page import DocumentPage
@@ -79,9 +81,11 @@ from forge.ui.format_menus import EncodingMenu, EolMenu
 from forge.ui.goto_dialog import GoToLineDialog
 from forge.ui.icons import status_pixmap
 from forge.ui.language_picker import LanguageMenu
+from forge.ui.mindmap import empty_map_text
+from forge.ui.mindmap.toolbar import color_names
 from forge.ui.notice_bar import Notice, NoticeBar
 from forge.ui.preferences import PreferencesDialog, theme_label
-from forge.ui.status_bar import ForgeStatusBar
+from forge.ui.status_bar import ForgeStatusBar, dot_icon
 from forge.ui.title_bar import STATUS_ICON_SIZE, EdgeResizer, WindowHeader
 from forge.ui.updater import Updater
 
@@ -252,7 +256,11 @@ class MainWindow(QMainWindow):
                 app.installEventFilter(self._resizer)
             self._update_frame_margins()
         self.status = ForgeStatusBar(
-            self._language_menu, self._eol_status_menu, self._encoding_status_menu, self
+            self._language_menu,
+            self._eol_status_menu,
+            self._encoding_status_menu,
+            self,
+            code_color_menu=self._code_color_menu,
         )
         self.status.position.clicked.connect(self.go_to_line)
         self.status.delimiter.clicked.connect(
@@ -272,6 +280,7 @@ class MainWindow(QMainWindow):
         self._restoring = False
         if settings.general.remember_session:
             self.restore_session()
+        map_images.prune([tab.text() for tab in self.all_tabs()])
         if self.tabs.count() == 0:
             self.new_document()
         self._session_timer = QTimer(self)
@@ -332,11 +341,16 @@ class MainWindow(QMainWindow):
         tab.selectionChanged.connect(lambda t=tab: self._on_cursor_moved(t))
         tab.files_dropped.connect(self.open_paths)
         tab.SCN_CHARADDED.connect(lambda ch, t=tab: self._on_char_added(t, ch))
+        tab.paste_handler = partial(self._paste_image, tab)
         tab.diagnostic_changed.connect(lambda t=tab: self._on_diagnostic_changed(t))
         tab.context_menu_hook = self.extension_host.extend_context_menu
         tab.textChanged.connect(self._mark_session_changed)
         page = DocumentPage(tab, self.theme, self._toolbar_items)
         page.toolbar.mode_chosen.connect(lambda mode, t=tab: self.set_view_mode(t, mode))
+        page.open_requested.connect(self.open_path)
+        page.image_paste_requested.connect(
+            lambda line, column, t=tab: self._paste_image_in_preview(t, line, column)
+        )
         page.toolbar.wrap_toggled.connect(self._view_actions["wrap"].setChecked)
         page.toolbar.set_wrap(self.settings.editor.word_wrap)
         page.toolbar.setVisible(self.settings.editor.show_toolbar)
@@ -456,7 +470,8 @@ class MainWindow(QMainWindow):
         self._update_document_state(tab)
 
     def _update_document_state(self, tab: DocumentTab) -> None:
-        """Amber dot: unsaved changes. Blue arrows: just reloaded because the
+        """Red cross: the file was deleted, moved or renamed outside Forge.
+        Amber dot: unsaved changes. Blue arrows: just reloaded because the
         file changed outside Forge. Green check: saved."""
         title_bar = getattr(self, "title_bar", None)
         if title_bar is None:
@@ -465,7 +480,13 @@ class MainWindow(QMainWindow):
         reloaded = tab.reloaded_at is not None and (
             time.monotonic() - tab.reloaded_at < RELOADED_SECONDS
         )
-        if tab.is_dirty or (tab.doc.is_untitled and tab.length() > 0):
+        if tab.missing_on_disk and tab.doc.path is not None:
+            kind, icon, color = "missing", "circle-x", theme.error
+            tooltip = tr(
+                "Deleted, moved or renamed outside Forge. Your text is kept; save to "
+                "write it to disk again."
+            )
+        elif tab.is_dirty or (tab.doc.is_untitled and tab.length() > 0):
             kind, icon, color = "unsaved", "dot", theme.warning
             tooltip = tr("Unsaved changes")
         elif reloaded and tab.reloaded_at is not None:
@@ -583,6 +604,22 @@ class MainWindow(QMainWindow):
 
     def new_document(self) -> DocumentTab:
         return self._add_tab(Document(untitled_index=self._next_untitled_index()))
+
+    def new_mind_map(self) -> DocumentTab:
+        """An empty mind map, shown as the map (save it as a .forgemap file)."""
+        replace = self._single_pristine_untitled()
+        tab = self.new_document()
+        tab.set_language(language_by_id("forgemap"))
+        tab.setText(empty_map_text())
+        tab.setModified(False)
+        tab.SendScintilla(DocumentTab.SCI_EMPTYUNDOBUFFER)
+        if replace is not None:
+            self._remove_tab(replace)
+        page = self.page_of(tab)
+        if page.mode != "preview":
+            self.set_view_mode(tab, "preview")
+        page.refresh()
+        return tab
 
     def open_dialog(self) -> None:
         files = file_dialogs.get_open_files(self, tr("Open"), str(self._dialog_dir()))
@@ -803,7 +840,27 @@ class MainWindow(QMainWindow):
                 if not self.save(tab):
                     return
 
+    def _waiting_images_elsewhere(self, tab: DocumentTab) -> frozenset[Path]:
+        """Waiting map images that other open documents use (core.map_images)."""
+        return frozenset(
+            path
+            for other in self.all_tabs()
+            if other is not tab and other.language.id == "forgemap"
+            for path in map_images.stored_files(other.text())
+        )
+
     def _write(self, tab: DocumentTab, path: Path) -> bool:
+        if self.settings.editor.trim_on_save and tab.language.id != "markdown":
+            tab.trim_trailing_whitespace()
+        if tab.language.id == "forgemap" and tab.page is not None:
+            # Images pasted before the map had a folder move next to it now.
+            try:
+                adopted = map_images.adopt(tab.text(), path, self._waiting_images_elsewhere(tab))
+            except OSError as exc:
+                log.warning("Could not move the map's images next to %s: %s", path, exc)
+                adopted = None
+            if adopted is not None:
+                self.page_of(tab).apply_text(adopted)
         try:
             save_text(path, tab.text(), tab.doc.encoding)
         except UnicodeEncodeError:
@@ -826,6 +883,7 @@ class MainWindow(QMainWindow):
             )
             return False
         tab.reloaded_at = None
+        tab.missing_on_disk = False
         tab.setModified(False)
         if path == tab.doc.path:
             self.watcher.remember(path)
@@ -882,6 +940,9 @@ class MainWindow(QMainWindow):
 
     def _remove_tab(self, tab: DocumentTab) -> None:
         tab.cancel_loading()
+        if tab.language.id == "forgemap":
+            # Closed without saving: images that waited for a folder go too.
+            map_images.discard(tab.text(), self._waiting_images_elsewhere(tab))
         if tab.doc.path is not None:
             self._unwatch_if_unused(tab.doc.path, ignore=tab)
         index = self._index_of(tab)
@@ -1090,6 +1151,7 @@ class MainWindow(QMainWindow):
 
     def _on_changed_on_disk(self, path: Path) -> None:
         for tab in self._tabs_for(path):
+            tab.missing_on_disk = False  # back on disk (restored, or written again)
             if tab.loading:
                 continue
             if not tab.is_dirty:
@@ -1118,7 +1180,10 @@ class MainWindow(QMainWindow):
     def _on_deleted_on_disk(self, path: Path) -> None:
         for tab in self._tabs_for(path):
             # The text only exists in Forge now.
+            tab.missing_on_disk = True
             tab.setModified(True)
+            if tab is self.current_tab():
+                self._update_document_state(tab)
             self._set_notice(
                 tab,
                 Notice(
@@ -1134,6 +1199,65 @@ class MainWindow(QMainWindow):
                     ],
                 ),
             )
+
+    def _paste_image(self, tab: DocumentTab) -> bool:
+        """An image on the clipboard, pasted into Markdown: save it in images/
+        next to the document and insert a reference. False: paste as usual."""
+        if tab.language.id == "forgemap" and tab.page is not None:
+            canvas = getattr(self.page_of(tab).preview, "canvas", None)
+            if canvas is not None and self.page_of(tab).mode != "text":
+                canvas.paste()  # images, files and lists become ideas
+                return True
+        if tab.language.id != "markdown" or tab.isReadOnly():
+            return False
+        if image_paste.clipboard_image() is None:
+            return False
+        page = self.page_of(tab)
+        if page.mode == "preview" and getattr(page.preview, "activate_after_render", None):
+            self._paste_image_in_preview(tab, -1, 0)  # Edit > Paste while reading
+            return True
+        alt = tab.selectedText() or image_paste.default_alt()
+        saved = self._save_clipboard_image(tab)
+        if saved is not None and tab.doc.path is not None:
+            tab.replaceSelectedText(image_paste.markdown_reference(tab.doc.path, saved, alt))
+        return True
+
+    def _paste_image_in_preview(self, tab: DocumentTab, line: int, column: int) -> None:
+        """Pasted while typing in (or reading) the Markdown preview."""
+        page = self.page_of(tab)
+        saved = self._save_clipboard_image(tab)
+        if saved is None or tab.doc.path is None:
+            page.edit_after_render(line, column) if line >= 0 else page.refresh()
+            return
+        reference = image_paste.markdown_reference(tab.doc.path, saved, image_paste.default_alt())
+        after = page.insert_at(line, column, reference)
+        page.edit_after_render(*after)
+
+    def _save_clipboard_image(self, tab: DocumentTab) -> Path | None:
+        """The clipboard's image, saved in images/ next to the document (which
+        is saved first when it is new). None when there is none or it failed."""
+        image = image_paste.clipboard_image()
+        if image is None or tab.isReadOnly():
+            return None
+        if tab.doc.path is None:
+            self.status.showMessage(
+                tr("Save the document first, so Forge knows where to put the image."), 6000
+            )
+            if not self.save_as(tab) or tab.doc.path is None:
+                return None
+        document = tab.doc.path
+        saved = image_paste.save_image(document, image)
+        if saved is None:
+            message_box.warning(
+                self,
+                APP_NAME,
+                tr("Could not save the image in {folder}.", folder=str(document.parent / "images")),
+            )
+            return None
+        self.status.showMessage(
+            tr("Image saved as {path}.", path=saved.relative_to(document.parent).as_posix()), 6000
+        )
+        return saved
 
     def _discard_tab(self, tab: DocumentTab) -> None:
         self._remove_tab(tab)
@@ -1424,9 +1548,27 @@ class MainWindow(QMainWindow):
                 self.page_of(tab).apply_theme(theme)
         if hasattr(self, "extension_events"):
             self.extension_events.emit("theme_changed", theme)
+        self._sync_code_color(theme)
         current = self.current_tab()
         if current is not None:
             self._update_document_state(current)
+
+    def _sync_code_color(self, theme: Theme) -> None:
+        chosen = self.settings.appearance.inline_code_color
+        for color, action in self._code_color_actions.items():
+            action.setIcon(dot_icon(QColor(markdown_render.inline_code(theme, color))))
+            action.setChecked(color == chosen)
+        self.status.set_code_color(QColor(markdown_render.inline_code(theme, chosen)))
+
+    def set_inline_code_color(self, color: str) -> None:
+        """Color `inline code` in the Markdown previews ("" = the theme's color)."""
+        self.settings.appearance.inline_code_color = color
+        markdown_render.inline_code_color = color
+        for tab in self.all_tabs():
+            if tab.page is not None and tab.language.id == "markdown":
+                self.page_of(tab).apply_theme(self.theme)
+        self._sync_code_color(self.theme)
+        self.settings.save()
 
     def apply_appearance(self) -> None:
         """Apply the configured theme; "system" follows the OS dark/light setting."""
@@ -1436,6 +1578,7 @@ class MainWindow(QMainWindow):
         system_dark = (
             system_prefers_dark(app) if follow_system and isinstance(app, QApplication) else True
         )
+        markdown_render.inline_code_color = self.settings.appearance.inline_code_color
         self._applying_theme = True
         try:
             self.apply_theme(get_theme(theme_id, system_dark), follow_system)
@@ -1615,6 +1758,7 @@ class MainWindow(QMainWindow):
         file_menu = bar.addMenu(tr("&File"))
         assert file_menu is not None
         self._action(file_menu, tr("&New"), self.new_document, sk.New)
+        self._action(file_menu, tr("New &Mind Map"), self.new_mind_map, "Ctrl+M")
         self._action(file_menu, tr("&Open..."), self.open_dialog, sk.Open)
         file_menu.addSeparator()
         self._action(file_menu, tr("&Save"), self.save, sk.Save)
@@ -1739,6 +1883,19 @@ class MainWindow(QMainWindow):
         self._encoding_status_menu.convert_chosen.connect(self.convert_encoding)
         round_popup_menus(self._eol_status_menu)
         round_popup_menus(self._encoding_status_menu)
+        self._code_color_menu = QMenu(tr("Inline code color"), self)
+        group = QActionGroup(self._code_color_menu)
+        self._code_color_actions: dict[str, QAction] = {}
+        names = {"": tr("Theme color")}
+        names.update({k: v for k, v in color_names().items() if k != "default"})
+        for color, name in names.items():
+            action = QAction(name, self._code_color_menu)
+            self._code_color_menu.addAction(action)
+            action.setCheckable(True)
+            action.setActionGroup(group)
+            action.triggered.connect(lambda _=False, c=color: self.set_inline_code_color(c))
+            self._code_color_actions[color] = action
+        round_popup_menus(self._code_color_menu)
 
         self._language_menu = LanguageMenu(tr("&Language"), all_languages(), self)
         self._language_menu.language_chosen.connect(self.set_document_language)

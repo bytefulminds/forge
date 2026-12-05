@@ -76,3 +76,15 @@ def relative_luminance(color: str) -> float:
 def contrast_ratio(a: str, b: str) -> float:
     la, lb = sorted((relative_luminance(a), relative_luminance(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
+
+
+# Colors for marking things, such as mind map ideas: (dark theme, light theme).
+MARK_COLORS: Final = {
+    "blue": ("#58a6ff", "#0969da"),
+    "green": ("#3fb950", "#1a7f37"),
+    "yellow": ("#d29922", "#9a6700"),
+    "red": ("#f85149", "#cf222e"),
+    "purple": ("#a371f7", "#8250df"),
+    "orange": ("#f0883e", "#bc4c00"),
+    "gray": ("#8b949e", "#6e7781"),
+}

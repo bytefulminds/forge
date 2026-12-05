@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import logging
 import os
 import sys
 import tempfile
@@ -23,6 +24,8 @@ from urllib.parse import unquote, urlparse
 
 from PyQt6.QtCore import QObject, QProcess, pyqtSlot
 from PyQt6.QtGui import QCursor, QGuiApplication, QPixmap, QScreen
+
+log = logging.getLogger(__name__)
 
 
 def is_wayland() -> bool:
@@ -66,6 +69,7 @@ def mac_capture_allowed(ask: bool = True) -> bool:
         preflight.restype = ctypes.c_bool
         if preflight():
             return True
+        log.info("Screen Recording not allowed for %s", sys.executable)
         if ask:
             request = library.CGRequestScreenCaptureAccess
             request.restype = ctypes.c_bool
@@ -73,6 +77,16 @@ def mac_capture_allowed(ask: bool = True) -> bool:
     except AttributeError:  # macOS older than 10.15: no permission needed
         return True
     return False
+
+
+def open_screen_recording_settings() -> None:
+    """System Settings at Privacy & Security > Screen Recording (macOS)."""
+    from PyQt6.QtCore import QUrl
+    from PyQt6.QtGui import QDesktopServices
+
+    QDesktopServices.openUrl(
+        QUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+    )
 
 
 def bring_app_to_front() -> None:

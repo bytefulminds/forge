@@ -23,11 +23,12 @@ otherwise; the menus always show the right keys for your system.
 14. [Find in Files](#14-find-in-files)
 15. [Developer tools](#15-developer-tools)
 16. [Regex Tester, Code Shot and Snipping Tool](#16-regex-tester-code-shot-and-snipping-tool)
-17. [Preferences](#17-preferences)
-18. [Large files](#18-large-files)
-19. [Keyboard shortcuts](#19-keyboard-shortcuts)
-20. [Where Forge keeps its files](#20-where-forge-keeps-its-files)
-21. [About Forge](#21-about-forge)
+17. [Mind maps](#17-mind-maps)
+18. [Preferences](#18-preferences)
+19. [Large files](#19-large-files)
+20. [Keyboard shortcuts](#20-keyboard-shortcuts)
+21. [Where Forge keeps its files](#21-where-forge-keeps-its-files)
+22. [About Forge](#22-about-forge)
 
 ---
 
@@ -77,7 +78,7 @@ new version, a bar at the bottom of the window says so:
 - Close the bar with **×** to be reminded the next day.
 
 **Help > Check for Updates** checks right away. Turn the daily check off in Preferences
-(section 17).
+(section 18).
 
 How the new version is installed:
 
@@ -110,12 +111,20 @@ uv run forge a.md b.csv # start Forge and open files
 From top to bottom:
 
 - **Title bar** with the full path of the document. Drag it to move the window,
-  double-click it to maximize. An icon in front of the path shows the document's state
+  double-click it to maximize (on macOS it does what you chose under System Settings >
+  Desktop & Dock > "Double-click a window's title bar to": zoom, minimize or nothing).
+  On macOS, double-clicking an edge or corner of the window stretches that side to the
+  edge of the screen, as in other Mac apps; on Windows a top or bottom edge stretches
+  the window to the full height. An icon in front of the path shows the document's state
   (hover the title bar for a short explanation):
   - an amber dot: unsaved changes;
   - a green check: saved;
   - blue arrows: reloaded in the last half minute, because another program changed the
-    file. Editing the document, or saving it, ends this right away. The window buttons sit where your system puts them:
+    file. Editing the document, or saving it, ends this right away;
+  - a red circle with a cross: the file was deleted, moved or renamed by another program.
+    Your text is kept; save to write it to disk again.
+
+  The window buttons sit where your system puts them:
   - macOS: close, minimize and full screen as the familiar colored buttons on the left.
   - Windows: minimize, maximize and close on the right.
   - Linux: as set in your desktop. On GNOME, for example, that is only a close button on
@@ -132,7 +141,8 @@ From top to bottom:
 - **Status bar:**
   - Left: line and column (click to go to a line). For CSV, the column at the cursor.
     When the document has a syntax error, the error appears here; click it to jump there.
-  - Right: language, line endings and encoding. Click any of them to change it.
+  - Right: language, line endings and encoding. Click any of them to change it. Markdown
+    documents also show the color of inline code, CSV documents the delimiter.
 
 Forge has three themes, under Settings > Theme:
 
@@ -149,6 +159,7 @@ Forge has three themes, under Settings > Theme:
 | Action | Shortcut |
 |---|---|
 | New | `Ctrl+N` |
+| New Mind Map | `Ctrl+M` |
 | Open | `Ctrl+O` |
 | Save | `Ctrl+S` |
 | Save As | `Ctrl+Alt+S` (macOS `Cmd+Shift+S`) |
@@ -180,8 +191,8 @@ Forge watches every open file.
 - If another program changes a file and you have no unsaved changes, Forge reloads it.
 - If you do have unsaved changes, a bar above the editor offers *Reload from Disk* or
   *Keep My Version*.
-- If the file is deleted or moved, Forge keeps your text and offers *Save* (to write it
-  again) or *Close Tab*.
+- If the file is deleted, moved or renamed, Forge keeps your text, shows a red circle
+  with a cross in the title bar and offers *Save* (to write it again) or *Close Tab*.
 
 ### Encodings and line endings
 
@@ -214,6 +225,15 @@ macOS and Linux and CR LF on Windows.
   `Ctrl+Enter`.
 - **Brackets:** matching brackets light up next to the cursor. With *Rainbow Brackets*
   (View menu) every nesting level gets its own color; a bracket without a partner is red.
+- **Closing brackets** in languages with braces (JSON, C#, C and C++, Java, JavaScript,
+  CSS, Python and more): typing `{`, `[` or `(` adds the closing one, and typing the
+  closing one yourself steps over it. With text selected, the brackets go around it.
+  `Backspace` between an empty pair removes both. `Enter` after an opening bracket
+  indents the new line one step and puts the closing bracket on its own line below.
+  Turn it off in Preferences (*Close brackets while typing*).
+- **Spaces at line ends** can be removed every time you save: turn on *Remove spaces at
+  line ends when saving* in Preferences (off by default). Markdown is skipped, because two
+  spaces at the end of a line make a line break there.
 - **Rainbow indentation** (View menu) tints each indentation level, so deep nesting is
   easy to follow.
 - **Word wrap**, whitespace and line endings, and line numbers are in the View menu.
@@ -259,7 +279,7 @@ Every document has a toolbar above the text.
   (their keyboard shortcuts work everywhere in that document); the Tools menu holds the
   general tools. When a language has settings, such as *Auto-close Tags* for XML, the
   last button (the sliders icon) opens them.
-- **Right:** word wrap, and for Markdown, CSV and JSON the three views:
+- **Right:** word wrap, and for Markdown, CSV, JSON and mind maps the three views:
   - **Text:** only the editor.
   - **Split:** editor and preview side by side. They scroll together: scroll either one and
     the other follows.
@@ -299,6 +319,51 @@ block) that copies the code without the fences.
 
 For safety, HTML inside a Markdown file is shown as text and never runs. Links open in
 your browser. Images from the internet are not loaded; images next to the file are.
+
+### Typing in the preview
+
+With the full preview you can write without going back to the text, as in Obsidian or
+Apple Notes:
+
+- **Click** a paragraph, heading, list item, quote, table or code block and type. The
+  block shows its Markdown in place, with the marks (`#`, `**`, `-`, link addresses)
+  dimmed; click elsewhere or press `Esc` and it is shown formatted again.
+- **Enter** starts a new paragraph, or the next item in a list (with a fresh `[ ]` box in
+  a checklist). Enter on an empty item ends the list. `Shift+Enter` is a line break
+  inside the block. In code blocks Enter keeps the indentation.
+- **Backspace** at the start of a block removes its mark (a heading's `#`, a list's `-`),
+  or joins it to the block above.
+- **Arrow keys** move on to the block above or below at its edges. `Tab` and
+  `Shift+Tab` indent and outdent list items.
+- `Ctrl+B` (`Cmd+B`), `Ctrl+I`, `Ctrl+E` and `Ctrl+K` make text bold, italic, code or a
+  link; pressed again they remove it.
+- Click below the last block to add a paragraph at the end.
+- **Tick a task** box in the preview and Forge ticks it in the text.
+
+Code blocks in the preview are colored like the editor colors them, for every language
+Forge knows (` ```python `, ` ```json `, ` ```cs `, and short names like `py`, `js`,
+`yml`).
+
+`Inline code` has its own color, the theme's by default. Click **Code** in the status bar
+of a Markdown document (the dot shows the current color), or use *Inline code color* in
+Preferences, to pick blue, green, yellow, red, purple, orange or gray instead. The choice
+holds for every Markdown document; code blocks keep their colors.
+
+Only the lines of the block you change are written to the document, so the rest of the
+file is never reformatted. Typing is one undo step per burst; `Ctrl+Z` works in the
+preview as in the text. Links still open when you click them. The basic preview (without
+the browser engine) shows the document but cannot be edited.
+
+### Pasting images
+
+Paste an image, such as a screenshot or the result of the Snipping Tool, into a Markdown
+document and Forge saves it as a PNG in an `images` folder next to the document, named
+after the document and the time (`notes-20261204-153012.png`), and puts
+`![Screenshot](images/notes-20261204-153012.png)` at the cursor. This works in the text and
+in the preview: while typing in a block of the preview the link goes where the caret is,
+otherwise at the end of the document. A new document is saved
+first, so Forge knows where the folder goes. The Snipping Tool has an *Insert in ...*
+button that does this in one step.
 
 ### Editing tools
 
@@ -639,6 +704,8 @@ Tools > Snipping Tool (`Ctrl+Alt+Shift+S`) takes a screenshot and lets you mark 
 6. Bottom left, next to the **i**, a tip explains the current tool; point at it to read
    all of it when it does not fit.
 7. **Copy** puts the result on the clipboard at full resolution; **Save PNG** saves it.
+   With a Markdown document or a mind map open, **Insert in ...** saves the picture in
+   its `images` folder and puts it in the document (see Pasting images, section 8).
 
 Per system:
 
@@ -664,7 +731,109 @@ shortcut in your desktop's settings (GNOME: Settings > Keyboard > Custom Shortcu
 System Settings > Shortcuts) that runs `forge --snip`. It asks the running Forge for a snip,
 or starts Forge when it is not running. The same command works on every system.
 
-## 17. Preferences
+## 17. Mind maps
+
+A mind map is a free canvas of cards: drop ideas anywhere, connect what belongs together,
+close the file and carry on later. Nothing is laid out for you, unlike a flowchart.
+File > New Mind Map (`Ctrl+M`, `Cmd+M` on macOS) starts one; save it as a `.forgemap` file. Opening a `.forgemap` file
+shows the map.
+
+**Cards.** The first line of a card is its title, in bold; the lines below are its
+description, under a thin line. Text is centered unless you align it: while typing, the
+align buttons work on the lines you selected (or the line with the caret); on a selected
+card they align its description, so the title keeps its own alignment. The text size
+goes up or down in small steps for the whole card, and the same number of steps back
+returns it to the normal size. Lines that start with `- [ ] ` are a
+checklist: click a box to tick it, and the card shows how many are done. Inside a card,
+`**bold**`, `*italic*`, `` `code` ``, `==highlight==` and `~~struck~~` are shown
+formatted; while typing, `Ctrl+B`, `Ctrl+I`, `Ctrl+E` and `Ctrl+H` (`Cmd` on macOS) or
+the toolbar put these marks around the selected text. A card links to a file, a picture (shown in the card) or a web page through
+the line at its bottom; click that line to open it. A link to a file that is gone shows
+in red.
+
+**Capturing quickly.** A panel in the bottom left corner always shows the keys for what
+you are doing (nothing selected, a card, a line, typing in a card). Click the minimize
+button in its top right corner (or its title) and it folds into its `?`; click the `?` to
+bring it back. It stays folded until you close Forge.
+
+| Key | With a card selected | While typing in a card |
+|---|---|---|
+| typing a letter | adds to the card | |
+| `Enter` or `F2` | edit the card | new line (in a checklist: the next row) |
+| `Shift+Enter` | new card below it | keeps the text, starts the next card |
+| `Tab` | new connected card | keeps the text, starts a connected card |
+| `Ctrl+L` (`Cmd+L`) | add a checklist row | add a checklist row |
+| `Esc` | clear the selection | stop typing (the text is kept) |
+| `0` to `7` | color: none, blue, green, yellow, red, purple, orange, gray | |
+| arrow keys | select the nearest card that way | |
+| `Alt` + arrow keys | move the cards (`Shift` too: one pixel) | |
+| `Ctrl+D` | duplicate | |
+| `Delete` | remove the selected cards and lines | |
+
+In a checklist, Enter adds the next row, and Enter on an empty row ends it. Typing `[] `
+at the start of a line also makes a checklist row. Shift+Enter on an empty card stops,
+so Shift+Enter between ideas captures a list, and an extra Shift+Enter ends it. With
+nothing selected, just start typing (or double-click the canvas) for a new card. A new
+card takes the color of the card it comes from (Shift+Enter, Tab, or a line drawn to
+empty canvas); other new cards take the color you used last.
+
+**Connecting.** Point at the edge of a card: a dot follows the pointer along it. Press
+and drag from there onto another card to connect them, or onto empty canvas for a new
+connected card. The line leaves and arrives exactly where you put its ends, snapping to
+the middle and quarter points of a side (hold `Alt` to place it freely), and stays there
+when cards move. Select a line to see a dot at each end: drag one along its card, or onto
+another card. A line that was never placed by hand (from an older map, or after *Reset
+where the line meets the cards*) gets the middles of the facing sides once, and then
+keeps them, so it does not jump while you move cards. *Reverse the direction* swaps its
+ends, which turns arrows and a flowing line around. Lines have no direction unless you
+give them an arrow.
+
+**The toolbar** appears above the selection, and stays while you type in a card: colors
+for cards and lines; for cards the alignment, the text size and a checklist row; while
+typing also bold, italic, code, highlight and strikethrough; and for lines: dashed, an arrow at the start or the end, a flowing
+line (dashes that run from the start to the end, to show a direction) and *Reset where
+the line meets the cards*. The same choices are in the right-click menu. Without a color of its own, a line
+takes the color of a colored card it connects.
+
+**Boards.** Right-click empty canvas and choose *Add Board* for named columns behind your
+cards, like lanes on a whiteboard ("Test fase 1", "Acceptance", "RC process"). A board
+starts with two columns and the first name ready to type; `Tab` goes to the next name, and
+past the last one it adds one. The `+` at the top right adds a column, the `+` below the
+board adds a row (their names are on the left). *Add Board with Rows* starts with rows
+only, and the board's right-click menu, under *Layout*, switches between columns, rows,
+or both; switching between columns and rows keeps the names. To give a column or row a
+color, click its name and press `0` to `7` (or use the toolbar or the right-click menu):
+its name cell gets a tint and a colored bar, while the area for your cards stays
+neutral. Double-click
+a name to rename it, drag a divider to make a column wider or a row taller, drag the
+bottom edge to make the board taller, and drag the header to move the board. A map can
+have several boards. Boards stay in the background: cards are never part of one, a
+selection box only picks cards and lines, and double-clicking inside a column adds a card
+as anywhere else. Removing a board (select it by its header, then `Delete`, or the
+right-click menu) leaves the cards where they are.
+
+**More.**
+
+- Drag a card to move it; drag on empty canvas to select several. `Alt`-drag copies
+  the cards. The handle at the bottom right of a selected card sets its width;
+  double-click the handle to let the card size itself again.
+- Drop files from your file manager onto the canvas to make cards linked to them.
+- Paste a screenshot (saved in an `images` folder next to the map, as in Markdown).
+  A map that was never saved has no folder yet: the screenshot waits in Forge's own data
+  folder, and moves to `images` next to the map when you save it. Close the map without
+  saving and its waiting screenshots are removed. You can also paste files, or text: every line becomes a card, indented lines connected to the line above
+  them, and `- [ ]` lines become checklist rows of the card above. Copy and paste cards
+  within or between maps; their lines come along.
+- Scroll (two fingers on a trackpad), or drag with the middle mouse button or with
+  `Space` held down, to move around. Zoom with `Ctrl`+scroll, a pinch, or `+` and `-`;
+  `Ctrl+0` shows the whole map.
+- Undo and redo work for every change, as in any document.
+
+The file is readable JSON with one line per card or line, so it works well in git and you
+can fix it by hand in the Text view. Links to files next to or below the map are stored
+relative to the map, so you can move the folder as a whole.
+
+## 18. Preferences
 
 Settings > Preferences (`Ctrl+,`). Changes show immediately; *Cancel* undoes them.
 
@@ -674,14 +843,15 @@ Settings > Preferences (`Ctrl+,`). Changes show immediately; *Cancel* undoes the
 | | Word wrap, whitespace and line endings, line numbers, highlight the current line |
 | | Rainbow brackets, rainbow indentation, live syntax checks |
 | | Autocomplete and after how many characters |
-| Appearance | Theme (Forge Dark, Forge Blue, Forge Light or follow the system) and interface language (English or Nederlands) |
+| | Close brackets while typing (on by default), remove spaces at line ends when saving (off by default) |
+| Appearance | Theme (Forge Dark, Forge Blue, Forge Light or follow the system), the color of inline code in the Markdown preview, and interface language (English or Nederlands) |
 | Session | Remember open tabs and unsaved text; use the system file dialogs |
 | Updates | Check for updates automatically, once a day at startup (on by default) |
 | Snipping Tool | Whether the shortcut also works while Forge is in the background (on by default), and which key |
 
 The interface language changes after a restart.
 
-## 18. Large files
+## 19. Large files
 
 Forge stays responsive with big files:
 
@@ -690,11 +860,12 @@ Forge stays responsive with big files:
 - Bracket colors and live checks stop above about 2 MB.
 - Previews are not rendered for documents above 20 million characters.
 
-## 19. Keyboard shortcuts
+## 20. Keyboard shortcuts
 
 | Action | Linux and Windows | macOS |
 |---|---|---|
 | New, Open, Save | `Ctrl+N`, `Ctrl+O`, `Ctrl+S` | `Cmd+N`, `Cmd+O`, `Cmd+S` |
+| New Mind Map | `Ctrl+M` | `Cmd+M` |
 | Save As | `Ctrl+Alt+S` | `Cmd+Shift+S` |
 | Save All | `Ctrl+Shift+S` | `Cmd+Option+S` |
 | Close, Close All | `Ctrl+W`, `Ctrl+Shift+W` | `Cmd+W`, `Cmd+Shift+W` |
@@ -720,7 +891,7 @@ Forge stays responsive with big files:
 | Snipping tool (also from other programs) | `Ctrl+Alt+Shift+S` | `Cmd+Option+Shift+S` |
 | Preferences | `Ctrl+,` | `Cmd+,` |
 
-## 20. Where Forge keeps its files
+## 21. Where Forge keeps its files
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
@@ -733,7 +904,7 @@ Set `FORGE_HOME=/some/folder` to keep everything in one folder instead.
 If something goes wrong, the log usually says why; please attach it when you report a
 problem.
 
-## 21. About Forge
+## 22. About Forge
 
 Help > Check for Updates looks for a new version right away (see section 1).
 

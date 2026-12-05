@@ -39,6 +39,11 @@ class EditorSettings:
     check_syntax: bool = True
     autocomplete: bool = True
     autocomplete_threshold: int = 3
+    # Remove spaces and tabs at line ends when saving (not in Markdown, where
+    # two spaces at the end of a line are a line break).
+    trim_on_save: bool = False
+    # Add the closing bracket when typing { [ ( in languages with braces.
+    auto_close_brackets: bool = True
     # The per-document toolbar with language tools and view buttons.
     show_toolbar: bool = True
 
@@ -57,6 +62,9 @@ class AppearanceSettings:
     theme: str = "dark"
     # Empty means "follow the system locale".
     language: str = ""
+    # Color of `inline code` in the Markdown preview: empty is the theme's
+    # color, otherwise blue, green, yellow, red, purple, orange or gray.
+    inline_code_color: str = ""
 
 
 @dataclass
