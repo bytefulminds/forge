@@ -16,6 +16,10 @@ def build_stylesheet(theme: Theme, arrows: dict[str, str] | None = None) -> str:
     c = theme
     # Between the tab bar and the text, so the toolbar reads as its own strip.
     toolbar_bg = mix(c.chrome_bg, c.editor_bg, 0.5)
+    # The mind map's keys panel lets the map show through a little.
+    keys_bg = "rgba({}, {}, {}, 0.86)".format(
+        *(int(c.elevated_bg.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
+    )
     up = (arrows or {}).get("up", "")
     down = (arrows or {}).get("down", "")
     return f"""
@@ -262,6 +266,12 @@ QFrame#mapToolbar QToolButton {{
 QFrame#mapToolbar QToolButton:hover {{ background: {c.hover_bg}; }}
 QFrame#mapToolbar QToolButton:checked {{ background: {c.menu_selected_bg}; }}
 QFrame#mapToolbarSeparator {{ background: {c.border}; }}
+QFrame#mapKeys {{
+    background: {keys_bg}; border: 1px solid {c.border}; border-radius: 10px;
+}}
+QFrame#mapKeys QLabel {{ background: transparent; font-size: 11px; }}
+QLabel#mapKeysTitle {{ color: {c.text_muted}; font-weight: 600; }}
+QToolButton#mapKeysToggle {{ border: none; background: transparent; padding: 0; }}
 QLineEdit#monoField {{ font-family: "JetBrains Mono"; font-size: 13px; padding: 5px 8px; }}
 QLineEdit#monoField[invalid="true"] {{ border-color: {c.error}; }}
 QLabel#paneTitle {{ color: {c.text_muted}; font-size: 12px; font-weight: 600; }}

@@ -81,6 +81,7 @@ class MindMapPreview(Preview):
     def apply_theme(self, theme: Theme) -> None:
         self.map_scene.set_theme(theme)
         self.canvas.toolbar.apply_theme(theme)
+        self.canvas.keys.apply_theme(theme)
 
     def _open_link(self, link: str) -> None:
         if mm.is_web_link(link):

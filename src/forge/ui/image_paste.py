@@ -27,10 +27,10 @@ def clipboard_image() -> QImage | None:
     return None if image.isNull() else image
 
 
-def image_path(document: Path, now: datetime | None = None) -> Path:
+def image_path(document: Path, now: datetime | None = None, subfolder: str = IMAGE_FOLDER) -> Path:
     """A new file in ``images/`` next to ``document``: notes-20261204-153012.png."""
     stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
-    folder = document.parent / IMAGE_FOLDER
+    folder = document.parent / subfolder if subfolder else document.parent
     candidate = folder / f"{document.stem}-{stamp}.png"
     number = 2
     while candidate.exists():
@@ -44,8 +44,10 @@ def markdown_reference(document: Path, image: Path, alt: str) -> str:
     return f"![{alt}]({relative})"
 
 
-def save_image(document: Path, image: QImage, now: datetime | None = None) -> Path | None:
-    target = image_path(document, now)
+def save_image(
+    document: Path, image: QImage, now: datetime | None = None, subfolder: str = IMAGE_FOLDER
+) -> Path | None:
+    target = image_path(document, now, subfolder)
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
     except OSError:

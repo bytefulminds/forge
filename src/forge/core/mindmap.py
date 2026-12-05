@@ -33,10 +33,12 @@ from urllib.parse import urlparse
 
 FORMAT_VERSION = 2
 EXTENSION = ".forgemap"
-# Keys 1 to 8 pick these, in this order; the first six are those of version 1.
+# Keys 0 to 7 pick these, in this order; the first six are those of version 1.
 COLORS = ("default", "blue", "green", "yellow", "red", "purple", "orange", "gray")
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg")
 SIDES = ("t", "r", "b", "l")
+ALIGNS = ("center", "left", "right")  # the first is the default
+SIZES = ("normal", "small", "large")
 MIN_WIDTH, MAX_WIDTH = 120, 640
 _TASK = re.compile(r"^([-*+]) \[( |x|X)\] ?(.*)$")
 
@@ -59,6 +61,8 @@ class Card:
     color: str = "default"
     link: str = ""
     width: float = 0.0  # 0: as wide as the text needs
+    align: str = "center"
+    size: str = "normal"
 
 
 @dataclass
@@ -70,6 +74,8 @@ class Line:
     color: str = ""  # empty: the color of a colored card it connects
     dashed: bool = False
     arrow: bool = False  # an arrowhead at the target end
+    arrow_start: bool = False  # an arrowhead at the source end
+    flow: bool = False  # dashes that run from the source to the target
 
 
 @dataclass
@@ -122,6 +128,8 @@ def parse(text: str) -> MindMap:
                 color=_color(raw.get("color"), "default"),
                 link=str(raw.get("link", "")),
                 width=min(MAX_WIDTH, max(MIN_WIDTH, width)) if width > 0 else 0.0,
+                align=_choice(raw.get("align"), ALIGNS),
+                size=_choice(raw.get("size"), SIZES),
             )
         )
     lines: list[Line] = []
@@ -143,6 +151,8 @@ def parse(text: str) -> MindMap:
                 _color(raw.get("color"), ""),
                 raw.get("dash") is True,
                 raw.get("arrow") is True,
+                raw.get("arrow_start") is True,
+                raw.get("flow") is True,
             )
         )
     return MindMap(cards, lines)
@@ -152,6 +162,10 @@ def _number(value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return 0.0
     return float(value)
+
+
+def _choice(value: object, choices: tuple[str, ...]) -> str:
+    return str(value) if value in choices else choices[0]
 
 
 def _color(value: object, fallback: str) -> str:
@@ -182,6 +196,12 @@ def dump(mind_map: MindMap) -> str:
         if card.width:
             item["w"] = round(card.width)
             new_fields = True
+        if card.align != ALIGNS[0]:
+            item["align"] = card.align
+            new_fields = True
+        if card.size != SIZES[0]:
+            item["size"] = card.size
+            new_fields = True
         if card.color in COLORS[6:]:
             new_fields = True
         cards.append(json.dumps(item, ensure_ascii=False))
@@ -198,6 +218,10 @@ def dump(mind_map: MindMap) -> str:
             entry["dash"] = True
         if line.arrow:
             entry["arrow"] = True
+        if line.arrow_start:
+            entry["arrow_start"] = True
+        if line.flow:
+            entry["flow"] = True
         new_fields = new_fields or len(entry) > 2
         lines.append(json.dumps(entry, ensure_ascii=False))
     version = FORMAT_VERSION if new_fields else 1

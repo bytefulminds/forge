@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QSplitter, QVBoxLayout, QWidget
@@ -85,8 +84,6 @@ class DocumentPage(QWidget):
         self._leader_timer.setSingleShot(True)
         self._leader_timer.setInterval(SCROLL_LEAD_MS)
         self._leader_timer.timeout.connect(self._release_scroll)
-        # Asks the user to save the document; its path then, None when cancelled.
-        self.save_first: Callable[[], Path | None] | None = None
         self._opened_as = ""
         self._applying = False
         # Typing in the Markdown preview: one undo step per burst.
@@ -160,9 +157,6 @@ class DocumentPage(QWidget):
             self.preview.text_edited.connect(self.apply_text)
             self.preview.undo_requested.connect(self._undo)
             self.preview.open_requested.connect(self.open_requested)
-            canvas = getattr(self.preview, "canvas", None)
-            if canvas is not None and hasattr(canvas, "save_first"):
-                canvas.save_first = lambda: self.save_first() if self.save_first else None
             tree = getattr(self.preview, "tree", None)
             if isinstance(tree, JsonTree):
                 tree.path_clicked.connect(self.reveal_json_path)

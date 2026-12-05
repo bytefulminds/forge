@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
 )
 
 from forge import APP_NAME
+from forge.core import map_images
 from forge.core.document import Document
 from forge.core.encoding import TextEncoding, can_encode, reinterpret
 from forge.core.eol import Eol
@@ -273,6 +274,7 @@ class MainWindow(QMainWindow):
         self._restoring = False
         if settings.general.remember_session:
             self.restore_session()
+        map_images.prune([tab.text() for tab in self.all_tabs()])
         if self.tabs.count() == 0:
             self.new_document()
         self._session_timer = QTimer(self)
@@ -340,7 +342,6 @@ class MainWindow(QMainWindow):
         page = DocumentPage(tab, self.theme, self._toolbar_items)
         page.toolbar.mode_chosen.connect(lambda mode, t=tab: self.set_view_mode(t, mode))
         page.open_requested.connect(self.open_path)
-        page.save_first = partial(self._save_for_preview, tab)
         page.toolbar.wrap_toggled.connect(self._view_actions["wrap"].setChecked)
         page.toolbar.set_wrap(self.settings.editor.word_wrap)
         page.toolbar.setVisible(self.settings.editor.show_toolbar)
@@ -611,15 +612,6 @@ class MainWindow(QMainWindow):
         page.refresh()
         return tab
 
-    def _save_for_preview(self, tab: DocumentTab) -> Path | None:
-        """A preview needs the document saved (a pasted image needs a folder)."""
-        if tab.doc.path is None:
-            self.status.showMessage(
-                tr("Save the document first, so Forge knows where to put the image."), 6000
-            )
-            self.save_as(tab)
-        return tab.doc.path
-
     def open_dialog(self) -> None:
         files = file_dialogs.get_open_files(self, tr("Open"), str(self._dialog_dir()))
         self.open_paths([Path(f) for f in files])
@@ -839,9 +831,27 @@ class MainWindow(QMainWindow):
                 if not self.save(tab):
                     return
 
+    def _waiting_images_elsewhere(self, tab: DocumentTab) -> frozenset[Path]:
+        """Waiting map images that other open documents use (core.map_images)."""
+        return frozenset(
+            path
+            for other in self.all_tabs()
+            if other is not tab and other.language.id == "forgemap"
+            for path in map_images.stored_files(other.text())
+        )
+
     def _write(self, tab: DocumentTab, path: Path) -> bool:
         if self.settings.editor.trim_on_save and tab.language.id != "markdown":
             tab.trim_trailing_whitespace()
+        if tab.language.id == "forgemap" and tab.page is not None:
+            # Images pasted before the map had a folder move next to it now.
+            try:
+                adopted = map_images.adopt(tab.text(), path, self._waiting_images_elsewhere(tab))
+            except OSError as exc:
+                log.warning("Could not move the map's images next to %s: %s", path, exc)
+                adopted = None
+            if adopted is not None:
+                self.page_of(tab).apply_text(adopted)
         try:
             save_text(path, tab.text(), tab.doc.encoding)
         except UnicodeEncodeError:
@@ -921,6 +931,9 @@ class MainWindow(QMainWindow):
 
     def _remove_tab(self, tab: DocumentTab) -> None:
         tab.cancel_loading()
+        if tab.language.id == "forgemap":
+            # Closed without saving: images that waited for a folder go too.
+            map_images.discard(tab.text(), self._waiting_images_elsewhere(tab))
         if tab.doc.path is not None:
             self._unwatch_if_unused(tab.doc.path, ignore=tab)
         index = self._index_of(tab)

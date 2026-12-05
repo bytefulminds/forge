@@ -725,33 +725,40 @@ close the file and carry on later. Nothing is laid out for you, unlike a flowcha
 File > New Mind Map starts one; save it as a `.forgemap` file. Opening a `.forgemap` file
 shows the map.
 
-**Cards.** The first line of a card is its title; the lines below are notes. Lines that
-start with `- [ ] ` are a checklist: click a box to tick it, and the card shows how many
-are done. A card links to a file, a picture (shown in the card) or a web page through
+**Cards.** The first line of a card is its title, in bold; the lines below are its
+description, under a thin line. Text is centered, unless you align a card left or right,
+and a card can have small, normal or large text. Lines that start with `- [ ] ` are a
+checklist: click a box to tick it, and the card shows how many are done. Inside a card,
+`**bold**`, `*italic*`, `` `code` ``, `==highlight==` and `~~struck~~` are shown
+formatted; while typing, `Ctrl+B`, `Ctrl+I`, `Ctrl+E` and `Ctrl+H` (`Cmd` on macOS) or
+the toolbar put these marks around the selected text. A card links to a file, a picture (shown in the card) or a web page through
 the line at its bottom; click that line to open it. A link to a file that is gone shows
 in red.
 
-**Capturing quickly.**
+**Capturing quickly.** A panel in the bottom left corner always shows the keys for what
+you are doing (nothing selected, a card, a line, typing in a card). Click its title to
+fold it away, and the `?` to bring it back.
 
 | Key | With a card selected | While typing in a card |
 |---|---|---|
 | typing a letter | adds to the card | |
-| `Enter` | new card below it | keeps the text, starts the next card |
-| `Shift+Enter` | | new line in the card |
+| `Enter` or `F2` | edit the card | new line (in a checklist: the next row) |
+| `Shift+Enter` | new card below it | keeps the text, starts the next card |
 | `Tab` | new connected card | keeps the text, starts a connected card |
-| `F2` or double-click | edit the card | |
 | `Ctrl+L` (`Cmd+L`) | add a checklist row | add a checklist row |
 | `Esc` | clear the selection | stop typing (the text is kept) |
-| `1` to `8` | color: none, blue, green, yellow, red, purple, orange, gray | |
+| `0` to `7` | color: none, blue, green, yellow, red, purple, orange, gray | |
 | arrow keys | select the nearest card that way | |
 | `Alt` + arrow keys | move the cards (`Shift` too: one pixel) | |
 | `Ctrl+D` | duplicate | |
 | `Delete` | remove the selected cards and lines | |
 
 In a checklist, Enter adds the next row, and Enter on an empty row ends it. Typing `[] `
-at the start of a line also makes a checklist row. Enter on an empty card stops, so
-Enter, Enter, Enter... captures a list of ideas, and an extra Enter ends it. With nothing
-selected, just start typing (or double-click the canvas) for a new card.
+at the start of a line also makes a checklist row. Shift+Enter on an empty card stops,
+so Shift+Enter between ideas captures a list, and an extra Shift+Enter ends it. With
+nothing selected, just start typing (or double-click the canvas) for a new card. A new
+card takes the color of the card it comes from (Shift+Enter, Tab, or a line drawn to
+empty canvas); other new cards take the color you used last.
 
 **Connecting.** Point at the edge of a card: a dot follows the pointer along it. Press
 and drag from there onto another card to connect them, or onto empty canvas for a new
@@ -760,9 +767,11 @@ the middle and quarter points of a side (hold `Alt` to place it freely), and sta
 when cards move. Select a line to see a dot at each end: drag one along its card, or onto
 another card. Lines have no direction unless you give them an arrow.
 
-**The toolbar** appears above the selection: colors for cards and lines, a checklist
-button for a card, and for lines dashed, arrow and *Reset where the line meets the
-cards*. The same choices are in the right-click menu. Without a color of its own, a line
+**The toolbar** appears above the selection, and stays while you type in a card: colors
+for cards and lines; for cards the alignment, the text size and a checklist row; while
+typing also bold, italic, code, highlight and strikethrough; and for lines: dashed, an arrow at the start or the end, a flowing
+line (dashes that run from the start to the end, to show a direction) and *Reset where
+the line meets the cards*. The same choices are in the right-click menu. Without a color of its own, a line
 takes the color of a colored card it connects.
 
 **More.**
@@ -771,13 +780,15 @@ takes the color of a colored card it connects.
   the cards. The handle at the bottom right of a selected card sets its width;
   double-click the handle to let the card size itself again.
 - Drop files from your file manager onto the canvas to make cards linked to them.
-- Paste a screenshot (saved in an `images` folder next to the map, as in Markdown),
-  files, or text: every line becomes a card, indented lines connected to the line above
+- Paste a screenshot (saved in an `images` folder next to the map, as in Markdown).
+  A map that was never saved has no folder yet: the screenshot waits in Forge's own data
+  folder, and moves to `images` next to the map when you save it. Close the map without
+  saving and its waiting screenshots are removed. You can also paste files, or text: every line becomes a card, indented lines connected to the line above
   them, and `- [ ]` lines become checklist rows of the card above. Copy and paste cards
   within or between maps; their lines come along.
 - Scroll (two fingers on a trackpad), or drag with the middle mouse button or with
   `Space` held down, to move around. Zoom with `Ctrl`+scroll, a pinch, or `+` and `-`;
-  `0` shows the whole map.
+  `Ctrl+0` shows the whole map.
 - Undo and redo work for every change, as in any document.
 
 The file is readable JSON with one line per card or line, so it works well in git and you

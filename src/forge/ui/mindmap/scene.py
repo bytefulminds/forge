@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from PyQt6.QtCore import QLineF, QPointF, QRectF, pyqtSignal
+from PyQt6.QtCore import QLineF, QPointF, QRectF, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QImageReader, QPainter, QPixmap, QTransform
 from PyQt6.QtWidgets import QGraphicsScene, QWidget
 
@@ -18,7 +18,7 @@ from forge.core.mindmap import Anchor
 from forge.i18n.translator import tr
 from forge.themes.theme import Theme
 from forge.ui.mindmap import geometry
-from forge.ui.mindmap.items import CardItem, LineItem, LinkPreview, Marker
+from forge.ui.mindmap.items import FLOW_LENGTH, CardItem, LineItem, LinkPreview, Marker
 
 THUMB_WIDTH = 220
 THUMB_HEIGHT = 150
@@ -37,13 +37,23 @@ class MapScene(QGraphicsScene):
     changed = pyqtSignal(str)
     open_requested = pyqtSignal(str)  # a card's link
     editing_changed = pyqtSignal(bool)
+    editing_moved = pyqtSignal()  # the card being typed in changed size
 
     def __init__(self, theme: Theme, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.theme = theme
         self.zoom = 1.0
+        # New cards that do not come from another card get the color last used.
+        self.last_color = "default"
+        # Lines that flow: their dashes move while the map is shown.
+        self.flow_phase = 0.0
+        self._flow = QTimer(self)
+        self._flow.setInterval(40)
+        self._flow.timeout.connect(self._flow_step)
         self.map = mm.MindMap()
         self.path: Path | None = None
+        # Where images pasted into the map wait until it is saved (core.map_images).
+        self.store: Path | None = None
         self.cards: dict[str, CardItem] = {}
         self.linking: CardItem | None = None
         self._link_anchor: Anchor | None = None
@@ -68,10 +78,10 @@ class MapScene(QGraphicsScene):
         self._preview = None
         self._target = None
         self.removeItem(self.rail)
+        self.cards.clear()  # before clear(): it reports the selection as changed
         self.clear()
         self.rail = Marker(self.theme)
         self.addItem(self.rail)
-        self.cards.clear()
         self.map = mind_map
         self.path = path
         for card in mind_map.cards:
@@ -82,6 +92,22 @@ class MapScene(QGraphicsScene):
             if card_id in self.cards:
                 self.cards[card_id].setSelected(True)
         self._saved = mm.dump(mind_map)
+        self.update_flow()
+
+    def update_flow(self) -> None:
+        """Run the animation only while some line flows and the map is shown."""
+        shown = any(view.isVisible() for view in self.views())
+        if shown and any(line.flow for line in self.map.lines):
+            if not self._flow.isActive():
+                self._flow.start()
+        else:
+            self._flow.stop()
+
+    def _flow_step(self) -> None:
+        self.flow_phase = (self.flow_phase + 0.35) % FLOW_LENGTH
+        for line in self.line_items():
+            if line.line.flow:
+                line.update()
 
     def set_theme(self, theme: Theme) -> None:
         self.theme = theme
@@ -159,6 +185,7 @@ class MapScene(QGraphicsScene):
 
     # One change, one undo step
     def commit(self) -> None:
+        self.update_flow()
         text = mm.dump(self.map)
         if text != self._saved:
             self._saved = text
@@ -180,8 +207,10 @@ class MapScene(QGraphicsScene):
     def selected_lines(self) -> list[LineItem]:
         return [i for i in self.selectedItems() if isinstance(i, LineItem)]
 
-    def add_card(self, at: QPointF, text: str = "", link: str = "") -> CardItem:
-        card = mm.Card(self.map.new_id(), at.x(), at.y(), text, "default", link)
+    def add_card(
+        self, at: QPointF, text: str = "", link: str = "", color: str = "default"
+    ) -> CardItem:
+        card = mm.Card(self.map.new_id(), at.x(), at.y(), text, color, link)
         self.map.cards.append(card)
         item = self._add_card_item(card)
         self.clearSelection()
@@ -240,7 +269,7 @@ class MapScene(QGraphicsScene):
         else:
             y = body.center().y()
         y = self._free_spot(x, y, 40 + STACK_GAP)
-        child = self.add_card(QPointF(x, y))
+        child = self.add_card(QPointF(x, y), color=parent.card.color)
         child.is_new = True
         out = Anchor("r" if direction > 0 else "l", 0.5)
         into = Anchor("l" if direction > 0 else "r", 0.5)
@@ -252,7 +281,7 @@ class MapScene(QGraphicsScene):
         body = item.scene_body()
         x = body.center().x()
         y = self._free_spot(x, body.bottom() + STACK_GAP + 20, 40 + STACK_GAP)
-        sibling = self.add_card(QPointF(x, y))
+        sibling = self.add_card(QPointF(x, y), color=item.card.color)
         sibling.is_new = True
         above = self.parent_of(item)
         if above is not None:
@@ -280,6 +309,7 @@ class MapScene(QGraphicsScene):
             self.commit()
             return
         item.is_new = False
+        self.last_color = item.card.color
         item.card.text = text
         item.refresh()
         self.commit()
@@ -294,10 +324,25 @@ class MapScene(QGraphicsScene):
         for item in self.selected_cards():
             item.card.color = color
             item.update()
+            self.last_color = color
         for line in self.selected_lines():
             line.line.color = "" if color == "default" else color
         for line in self.line_items():
             line.update()
+        self.commit()
+
+    def set_align(self, align: str) -> None:
+        self._set_card_style("align", align)
+
+    def set_size(self, size: str) -> None:
+        self._set_card_style("size", size)
+
+    def _set_card_style(self, name: str, value: str) -> None:
+        for item in self.selected_cards():
+            setattr(item.card, name, value)
+            if item.editor is not None:
+                item.editor.reformat()
+            item.relayout()
         self.commit()
 
     def set_dashed(self, dashed: bool) -> None:
@@ -309,6 +354,18 @@ class MapScene(QGraphicsScene):
     def set_arrow(self, arrow: bool) -> None:
         for line in self.selected_lines():
             line.line.arrow = arrow
+            line.update()
+        self.commit()
+
+    def set_arrow_start(self, arrow: bool) -> None:
+        for line in self.selected_lines():
+            line.line.arrow_start = arrow
+            line.update()
+        self.commit()
+
+    def set_flow(self, flow: bool) -> None:
+        for line in self.selected_lines():
+            line.line.flow = flow
             line.update()
         self.commit()
 
@@ -439,7 +496,7 @@ class MapScene(QGraphicsScene):
         start = geometry.point(source.scene_body(), anchor)
         if QLineF(start, at).length() < 30:
             return None  # hardly moved: nothing to do
-        new = self.add_card(at)
+        new = self.add_card(at, color=source.card.color)
         new.is_new = True
         landing = geometry.facing(new.scene_body(), start)
         self.connect_cards(source, new, anchor, landing)
@@ -502,7 +559,7 @@ class MapScene(QGraphicsScene):
             copy = mm.Card(
                 self.map.new_id(), card.x + dx, card.y + dy, card.text, card.color, card.link
             )
-            copy.width = card.width
+            copy.width, copy.align, copy.size = card.width, card.align, card.size
             self.map.cards.append(copy)
             added.append(self._add_card_item(copy))
             new_ids[card.id] = copy.id
@@ -515,6 +572,8 @@ class MapScene(QGraphicsScene):
                 line.color,
                 line.dashed,
                 line.arrow,
+                line.arrow_start,
+                line.flow,
             )
             self.map.lines.append(copy_line)
             self._add_line_item(copy_line)

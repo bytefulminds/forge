@@ -36,6 +36,14 @@ def cache_dir() -> Path:
     return path
 
 
+def data_dir() -> Path:
+    """Files Forge keeps for the user that are not settings (survives cache cleanups)."""
+    base = _override()
+    path = base / "data" if base else Path(platformdirs.user_data_dir(_APP_DIR_NAME, False))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def log_dir() -> Path:
     base = _override()
     path = base / "logs" if base else Path(platformdirs.user_log_dir(_APP_DIR_NAME, False))

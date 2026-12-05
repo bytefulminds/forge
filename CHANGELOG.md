@@ -10,13 +10,19 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
 
 - Mind maps (File > New Mind Map, `.forgemap` files): a free canvas of cards for
   dumping and connecting ideas, alone or in a meeting.
-  - Cards have a title, notes and a checklist with clickable boxes, eight colors, and a
-    link to a file, picture (shown in the card) or web page.
-  - Capture by keyboard: just type for a card, `Enter` for the next one, `Tab` for a
-    connected one, `Ctrl+L` for a checklist row, arrow keys to move between cards.
+  - Cards have a title and description (centered, or aligned left or right; small,
+    normal or large text), a checklist with clickable boxes, bold, italic, code,
+    highlight and strikethrough marks, eight colors (keys `0` to `7`), and a link to a
+    file, picture (shown in the card) or web page.
+  - Screenshots pasted into a map that was never saved wait in Forge's data folder and
+    move next to the map when it is saved; closing without saving removes them.
+  - Capture by keyboard: just type for a card, `Shift+Enter` for the next one, `Tab` for
+    a connected one, `Ctrl+L` for a checklist row, arrow keys to move between cards. New
+    cards keep the color of the card they come from. A panel in the corner always shows
+    the keys for what you are doing.
   - Lines start and end exactly where you draw them on a card's edge and stay there;
-    give them their own color, a dashed style or an arrow, and drag their ends to move
-    them.
+    give them their own color, a dashed style, arrows at either end or a flowing line
+    whose dashes run from start to end, and drag their ends to move them.
   - A small toolbar above the selection; drop files, paste screenshots, lists and
     indented outlines (as connected cards); duplicate and Alt-drag to copy.
   - The file is readable JSON, so saving, undo and git work as for any document.

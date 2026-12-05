@@ -1,17 +1,20 @@
 """Cards, lines and the small markers on the mind map canvas.
 
-Cards paint their text from cached ``QStaticText``; only the card being edited
+Cards lay out their text once and paint it from then on; only the card being edited
 gets a live text item. That keeps a map with hundreds of cards smooth.
 """
 
 from __future__ import annotations
 
+import html
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from PyQt6 import sip
-from PyQt6.QtCore import QPointF, QRectF, QSizeF, Qt
+from PyQt6.QtCore import QPointF, QRectF, QSizeF, Qt, QTimer
 from PyQt6.QtGui import (
+    QAbstractTextDocumentLayout,
     QBrush,
     QColor,
     QFocusEvent,
@@ -23,14 +26,15 @@ from PyQt6.QtGui import (
     QPainter,
     QPainterPath,
     QPainterPathStroker,
+    QPalette,
     QPen,
     QPixmap,
     QPolygonF,
-    QStaticText,
+    QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
+    QTextDocument,
     QTextOption,
-    QTransform,
 )
 from PyQt6.QtWidgets import (
     QGraphicsEllipseItem,
@@ -66,19 +70,67 @@ PICTURE_GAP = 8.0
 HANDLE = 10.0  # width handle, bottom right
 GRAB_PX = 7.0  # the border zone that starts a line, in screen pixels
 TASK_PREFIX = "- [ ] "
+FLOW_PATTERN = [3.0, 2.5]  # dash and gap, in line widths
+FLOW_LENGTH = sum(FLOW_PATTERN)
 
 
-def title_font() -> QFont:
+SCALES = {"small": 0.85, "normal": 1.0, "large": 1.35}  # card text sizes
+
+
+def title_font(size: str = "normal") -> QFont:
     font = QFont(QGuiApplication.font())
-    font.setPixelSize(14)
-    font.setWeight(QFont.Weight.DemiBold)
+    font.setPixelSize(round(15 * SCALES.get(size, 1.0)))
+    font.setWeight(QFont.Weight.Bold)
     return font
 
 
-def body_font() -> QFont:
+def body_font(size: str = "normal") -> QFont:
     font = QFont(QGuiApplication.font())
-    font.setPixelSize(13)
+    font.setPixelSize(round(13 * SCALES.get(size, 1.0)))
     return font
+
+
+_INLINE = re.compile(
+    r"`(?P<code>[^`]+)`"
+    r"|\*\*(?P<bold>.+?)\*\*"
+    r"|~~(?P<strike>.+?)~~"
+    r"|==(?P<mark>.+?)=="
+    r"|\*(?P<italic>[^*\s](?:[^*]*?[^*\s])?)\*"
+)
+
+
+def plain_text(text: str) -> str:
+    """``text`` without its inline marks: what a card shows."""
+    return _INLINE.sub(lambda m: plain_text(next(g for g in m.groups() if g is not None)), text)
+
+
+def inline_html(text: str, theme: Theme) -> str:
+    """Card text with **bold**, *italic*, `code`, ~~struck~~ and ==marked==."""
+    out: list[str] = []
+    last = 0
+    for match in _INLINE.finditer(text):
+        out.append(html.escape(text[last : match.start()]))
+        kind = match.lastgroup or ""
+        inner = match.group(kind)
+        if kind == "code":
+            code_bg = QColor(theme.text_muted)
+            out.append(
+                f'<span style="font-family: Menlo, Consolas, monospace; '
+                f'background-color: rgba({code_bg.red()},{code_bg.green()},{code_bg.blue()},0.18)">'
+                f"{html.escape(inner)}</span>"
+            )
+        elif kind == "mark":
+            mark = QColor(MARK_COLORS["yellow"][0 if theme.is_dark else 1])
+            out.append(
+                f'<span style="background-color: rgba({mark.red()},{mark.green()},{mark.blue()},'
+                f'0.38)">{inline_html(inner, theme)}</span>'
+            )
+        else:
+            tag = {"bold": "b", "italic": "i", "strike": "s"}[kind]
+            out.append(f"<{tag}>{inline_html(inner, theme)}</{tag}>")
+        last = match.end()
+    out.append(html.escape(text[last:]))
+    return "".join(out)
 
 
 def small_font() -> QFont:
@@ -124,25 +176,52 @@ def line_color(theme: Theme, line: mm.Line, source: mm.Card, target: mm.Card) ->
     return QColor(theme.border_strong)
 
 
-def _static(text: str, font: QFont, width: float) -> QStaticText:
-    static = QStaticText(text)
-    static.setTextFormat(Qt.TextFormat.PlainText)
-    option = QTextOption()
-    option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
-    static.setTextOption(option)
-    static.setTextWidth(max(1.0, width))
-    static.prepare(QTransform(), font)
-    return static
+_ALIGN = {
+    "left": Qt.AlignmentFlag.AlignLeft,
+    "center": Qt.AlignmentFlag.AlignHCenter,
+    "right": Qt.AlignmentFlag.AlignRight,
+}
+
+
+class _Rich:
+    """A card's line of text, laid out once and painted from then on."""
+
+    def __init__(self, text: str, font: QFont, width: float, align: str, theme: Theme) -> None:
+        self.document = QTextDocument()
+        self.document.setDocumentMargin(0)
+        self.document.setDefaultFont(font)
+        option = QTextOption(_ALIGN.get(align, Qt.AlignmentFlag.AlignHCenter))
+        option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        self.document.setDefaultTextOption(option)
+        self.document.setHtml(inline_html(text, theme))
+        self.document.setTextWidth(max(1.0, width))
+
+    def size(self) -> QSizeF:
+        return self.document.size()
+
+    def ideal_width(self) -> float:
+        return self.document.idealWidth()
+
+    def draw(self, painter: QPainter, at: QPointF, color: QColor) -> None:
+        layout = self.document.documentLayout()
+        if layout is None:
+            return
+        context = QAbstractTextDocumentLayout.PaintContext()
+        context.palette.setColor(QPalette.ColorRole.Text, color)
+        painter.save()
+        painter.translate(at)
+        layout.draw(painter, context)
+        painter.restore()
 
 
 def _advance(text: str, font: QFont) -> float:
-    return QFontMetricsF(font).horizontalAdvance(text) + 2
+    return QFontMetricsF(font).horizontalAdvance(plain_text(text)) + 2
 
 
 @dataclass
 class _Text:
     at: QPointF
-    text: QStaticText
+    text: _Rich
     font: QFont
     muted: float = 1.0  # opacity
     struck: bool = False  # a ticked checklist item
@@ -155,11 +234,15 @@ class _Box:
     index: int  # line in the card text
 
 
+# Ctrl/Cmd plus these keys format the selection while typing in a card.
+_FORMAT_KEYS = {Qt.Key.Key_B: "**", Qt.Key.Key_I: "*", Qt.Key.Key_E: "`", Qt.Key.Key_H: "=="}
+
+
 class CardEditor(QGraphicsTextItem):
     """The text of a card while it is edited: the raw text, title in bold.
 
-    Enter keeps the text and starts the next card; Shift+Enter is a new line;
-    in a checklist Enter adds a row and Enter on an empty row stops."""
+    Enter is a new line (in a checklist: a new row; on an empty row it ends
+    the list); Shift+Enter keeps the text and starts the next card."""
 
     def __init__(self, card: CardItem) -> None:
         super().__init__(card)
@@ -168,7 +251,7 @@ class CardEditor(QGraphicsTextItem):
         document = self.document()
         assert document is not None
         document.setDocumentMargin(0)
-        self.setFont(body_font())
+        self.setFont(body_font(card.card.size))
         self.setDefaultTextColor(QColor(card.map_scene.theme.text))
         self.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         self.setPlainText(card.card.text)
@@ -178,9 +261,62 @@ class CardEditor(QGraphicsTextItem):
     def _changed(self) -> None:
         if self._formatting:
             return
+        if "\t" in self.toPlainText():
+            self._tab_typed()
+            return
         self._bold_title()
         self._expand_task_shortcut()
         self.card.relayout()
+
+    def _tab_typed(self) -> None:
+        """A tab got into the text (on macOS Tab can arrive as typed text):
+        take it out again and do what Tab does, a connected card."""
+        cursor = self.textCursor()
+        position = cursor.position()
+        before = self.toPlainText()[:position].count("\t")
+        self._formatting = True
+        try:
+            self.setPlainText(self.toPlainText().replace("\t", ""))
+        finally:
+            self._formatting = False
+        cursor = self.textCursor()
+        cursor.setPosition(max(0, position - before))
+        self.setTextCursor(cursor)
+        self._bold_title()
+        QTimer.singleShot(0, self._connected_card)
+
+    def _connected_card(self) -> None:
+        card = self.card
+        if card.editor is not self:
+            return
+        scene = card.map_scene
+        card.finish_edit()
+        if card.alive():
+            scene.edit_card(scene.add_child(card))
+
+    def reformat(self) -> None:
+        """The card's alignment or text size changed."""
+        self.setFont(body_font(self.card.card.size))
+        self._bold_title()
+
+    def wrap(self, before: str, after: str | None = None) -> None:
+        """Put marks around the selection (or take them away again)."""
+        after = before if after is None else after
+        cursor = self.textCursor()
+        text = cursor.selectedText()
+        start, end = cursor.selectionStart(), cursor.selectionEnd()
+        whole = self.toPlainText()
+        if whole[start - len(before) : start] == before and whole[end : end + len(after)] == after:
+            cursor.setPosition(start - len(before))
+            cursor.setPosition(end + len(after), QTextCursor.MoveMode.KeepAnchor)
+            cursor.insertText(text)
+            cursor.setPosition(start - len(before))
+            cursor.setPosition(end - len(before), QTextCursor.MoveMode.KeepAnchor)
+        else:
+            cursor.insertText(before + text + after)
+            cursor.setPosition(start + len(before))
+            cursor.setPosition(end + len(before), QTextCursor.MoveMode.KeepAnchor)
+        self.setTextCursor(cursor)
 
     def _bold_title(self) -> None:
         document = self.document()
@@ -189,17 +325,25 @@ class CardEditor(QGraphicsTextItem):
         self._formatting = True
         try:
             cursor = QTextCursor(document)
-            cursor.select(QTextCursor.SelectionType.Document)
-            plain = QTextCharFormat()
-            plain.setFont(body_font())
-            cursor.setCharFormat(plain)
-            cursor = QTextCursor(document.firstBlock())
-            cursor.movePosition(
-                QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor
-            )
-            bold = QTextCharFormat()
-            bold.setFont(title_font())
-            cursor.setCharFormat(bold)
+            cursor.joinPreviousEditBlock()  # formatting is not an undo step of its own
+            block = document.firstBlock()
+            while block.isValid():
+                cursor.setPosition(block.position())
+                task = block.blockNumber() > 0 and block.text().lstrip().startswith("- [")
+                layout = QTextBlockFormat()
+                layout.setAlignment(
+                    Qt.AlignmentFlag.AlignLeft if task else _ALIGN[self.card.card.align]
+                )
+                cursor.setBlockFormat(layout)
+                cursor.movePosition(
+                    QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor
+                )
+                chars = QTextCharFormat()
+                size = self.card.card.size
+                chars.setFont(title_font(size) if block.blockNumber() == 0 else body_font(size))
+                cursor.setCharFormat(chars)
+                block = block.next()
+            cursor.endEditBlock()
         finally:
             self._formatting = False
 
@@ -247,31 +391,35 @@ class CardEditor(QGraphicsTextItem):
         card = self.card
         scene = card.map_scene
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and shift:
-            self.textCursor().insertText("\n")
+            # The next card (Shift+Enter on an empty card just stops).
+            empty = not self.toPlainText().strip()
+            card.finish_edit()
+            if not empty and card.alive():
+                scene.edit_card(scene.add_sibling(card))
         elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             line = self.current_line().strip()
             on_task = self.textCursor().block().blockNumber() > 0 and line.startswith("- [")
+            cursor = self.textCursor()
             if on_task and line in ("- [ ]", "- [x]", "- [X]"):
-                cursor = self.textCursor()  # an empty row: drop it and stop
-                cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
+                # Enter on an empty checklist row ends the list: a plain line.
+                cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
+                cursor.movePosition(
+                    QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor
+                )
                 cursor.removeSelectedText()
-                card.finish_edit()
+                self.setTextCursor(cursor)
             elif on_task:
-                self.textCursor().insertText("\n" + TASK_PREFIX)
-            elif not self.toPlainText().strip():
-                card.finish_edit()  # Enter on an empty card stops
+                cursor.insertText("\n" + TASK_PREFIX)
             else:
-                card.finish_edit()
-                if card.alive():
-                    scene.edit_card(scene.add_sibling(card))
+                cursor.insertText("\n")
         elif key == Qt.Key.Key_Escape:
             card.finish_edit()
         elif key in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab):
-            card.finish_edit()
-            if card.alive():
-                scene.edit_card(scene.add_child(card))
+            self._connected_card()
         elif command and key == Qt.Key.Key_L:
             self.add_task_row()
+        elif command and key in _FORMAT_KEYS:
+            self.wrap(_FORMAT_KEYS[Qt.Key(key)])
         elif event.matches(QKeySequence.StandardKey.Paste):
             clipboard = QGuiApplication.clipboard()
             text = clipboard.text() if clipboard is not None else ""
@@ -313,6 +461,7 @@ class CardItem(QGraphicsObject):
         self._body = QRectF()
         self._texts: list[_Text] = []
         self._title: _Text | None = None
+        self._divider: float | None = None  # the line between title and description
         self._boxes: list[_Box] = []
         self._pill: tuple[QRectF, str] | None = None
         self._footer: QRectF | None = None
@@ -345,13 +494,15 @@ class CardItem(QGraphicsObject):
         card = self.card
         title, rows = mm.split_text(card.text)
         done, total = mm.progress(card.text)
-        tfont, bfont, sfont = title_font(), body_font(), small_font()
+        tfont, bfont, sfont = title_font(card.size), body_font(card.size), small_font()
+        theme = self.map_scene.theme
+        align = card.align
         pill = f"{done}/{total}" if total else ""
         pill_width = _advance(pill, sfont) + 12 if pill else 0.0
         if card.width:
             column = card.width - 2 * PADDING
         else:
-            natural = _advance(title, tfont) + (pill_width + 6 if pill else 0)
+            natural = _advance(title, tfont) + (2 * (pill_width + 6) if pill else 0)
             for row in rows:
                 extra = BOX + BOX_GAP if row.task else 0.0
                 natural = max(natural, _advance(row.text, bfont) + extra)
@@ -366,6 +517,7 @@ class CardItem(QGraphicsObject):
         texts: list[_Text] = []
         boxes: list[_Box] = []
         self._title = None
+        self._divider = None
         if self.picture is not None:
             size = self.picture.deviceIndependentSize()
             self._picture_at = QPointF(PADDING + (column - size.width()) / 2, top)
@@ -376,15 +528,18 @@ class CardItem(QGraphicsObject):
             top += max(18.0, self.editor.boundingRect().height())
         else:
             if title:
-                width = column - (pill_width + 6 if pill else 0)
-                static = _static(title, tfont, width)
-                self._title = _Text(QPointF(PADDING, top), static, tfont)
+                reserve = pill_width + 6 if pill else 0.0  # the pill, kept symmetric
+                static = _Rich(title, tfont, column - 2 * reserve, align, theme)
+                self._title = _Text(QPointF(PADDING + reserve, top), static, tfont)
                 texts.append(self._title)
                 top += static.size().height()
-            for row in rows:
-                top += ROW_GAP if (texts or boxes) else 0
+                if any(row.task or row.text.strip() for row in rows):
+                    self._divider = top + 7  # title above, description below
+                    top += 14
+            for index, row in enumerate(rows):
+                top += ROW_GAP if (texts or boxes) and index else 0
                 if row.task:
-                    static = _static(row.text, bfont, column - 22)
+                    static = _Rich(row.text, bfont, column - 22, "left", theme)
                     boxes.append(_Box(QRectF(PADDING, top + 2, BOX, BOX), row.done, row.index))
                     texts.append(
                         _Text(
@@ -397,7 +552,7 @@ class CardItem(QGraphicsObject):
                     )
                     top += max(BOX + 6, static.size().height())
                 elif row.text.strip():
-                    static = _static(row.text, bfont, column)
+                    static = _Rich(row.text, bfont, column, align, theme)
                     texts.append(_Text(QPointF(PADDING, top), static, bfont, 0.72))
                     top += static.size().height()
                 else:
@@ -418,6 +573,8 @@ class CardItem(QGraphicsObject):
             self._footer.translate(offset)
         self._picture_at += offset
         self._editor_at += offset
+        if self._divider is not None:
+            self._divider += offset.y()
         self._texts = texts
         self._boxes = boxes
         self._pill = None
@@ -427,6 +584,7 @@ class CardItem(QGraphicsObject):
             self._pill = (rect, pill)
         if self.editor is not None:
             self.editor.setPos(self._editor_at)
+            self.map_scene.editing_moved.emit()
         for line in self.lines:
             line.update_path()
         self.update()
@@ -512,24 +670,29 @@ class CardItem(QGraphicsObject):
         text_color = QColor(theme.text)
         if detail < 0.5:
             if self._title is not None:
-                painter.setPen(text_color)
-                painter.setFont(self._title.font)
-                painter.drawStaticText(self._title.at, self._title.text)
+                self._title.text.draw(painter, self._title.at, text_color)
             return
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if self.picture is not None:
             painter.drawPixmap(self._picture_at, self.picture)
+        if self.editor is None and self._divider is not None:
+            divider = QColor(border)
+            divider.setAlphaF(0.45)
+            painter.setPen(QPen(divider, 1))
+            y = self._divider
+            painter.drawLine(
+                QPointF(self._body.left() + PADDING, y), QPointF(self._body.right() - PADDING, y)
+            )
         if self.editor is None:
             for item in self._texts:
                 color = QColor(text_color)
                 color.setAlphaF(item.muted)
-                painter.setPen(color)
-                painter.setFont(item.font)
-                painter.drawStaticText(item.at, item.text)
-                if item.struck:  # QStaticText does not draw strike-out
+                item.text.draw(painter, item.at, color)
+                if item.struck:
                     metrics = QFontMetricsF(item.font)
                     y = item.at.y() + metrics.ascent() - metrics.xHeight() / 2
-                    width = min(item.text.size().width(), _advance(item.text.text(), item.font))
+                    width = item.text.ideal_width()
+                    painter.setPen(color)
                     painter.drawLine(QPointF(item.at.x(), y), QPointF(item.at.x() + width, y))
             for box in self._boxes:
                 self._paint_box(painter, box, theme, border)
@@ -832,16 +995,23 @@ class LineItem(QGraphicsPathItem):
         selected = self.isSelected()
         pen = QPen(color, 3.0 if selected else 2.0)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        if self.line.dashed:
+        if self.line.flow:
+            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            pen.setDashPattern(FLOW_PATTERN)
+            # Dashes run from the start to the end: the offset counts down.
+            pen.setDashOffset(-self.source.map_scene.flow_phase)
+        elif self.line.dashed:
             pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         path = self.path()
         painter.drawPath(path)
+        painter.setPen(QPen(color, 1.0))
+        painter.setBrush(color)
         if self.line.arrow:
-            painter.setPen(QPen(color, 1.0))
-            painter.setBrush(color)
             painter.drawPolygon(geometry.arrowhead(path, 11.0))
+        if self.line.arrow_start:
+            painter.drawPolygon(geometry.arrowhead(path.toReversed(), 11.0))
         if selected:
             painter.setPen(QPen(QColor(theme.editor_bg), 1.5))
             painter.setBrush(QColor(theme.accent))

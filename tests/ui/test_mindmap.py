@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QGuiApplication, QImage
 from pytestqt.qtbot import QtBot
@@ -121,21 +122,37 @@ def test_typing_cards_quickly(qtbot: QtBot, tmp_path: Path) -> None:
     _window, tab, _page, preview = open_map(qtbot, tmp_path, "")
     canvas = preview.canvas
     canvas.setFocus()
+    shift = Qt.KeyboardModifier.ShiftModifier
     qtbot.keyClicks(canvas, "First")  # typing on an empty map starts a card
-    qtbot.keyClick(canvas, Qt.Key.Key_Return)  # keeps it and starts the next one
+    qtbot.keyClick(canvas, Qt.Key.Key_Return, shift)  # keeps it and starts the next one
     qtbot.keyClicks(canvas, "Second")
-    qtbot.keyClick(canvas, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    qtbot.keyClick(canvas, Qt.Key.Key_Return)  # Enter: a new line in the card
     qtbot.keyClicks(canvas, "note")
     qtbot.keyClick(canvas, Qt.Key.Key_Tab)  # a connected card
     qtbot.keyClicks(canvas, "Child")
-    qtbot.keyClick(canvas, Qt.Key.Key_Return)
-    qtbot.keyClick(canvas, Qt.Key.Key_Return)  # Enter on an empty card stops
+    qtbot.keyClick(canvas, Qt.Key.Key_Return, shift)
+    qtbot.keyClick(canvas, Qt.Key.Key_Return, shift)  # on an empty card: stop
     cards = parsed(tab).cards
     assert [c.text for c in cards] == ["First", "Second\nnote", "Child"]
     assert parsed(tab).lines == [
         mm.Line(cards[1].id, cards[2].id, Anchor("r", 0.5), Anchor("l", 0.5))
     ]
     assert preview.map_scene.editing_card() is None
+
+
+def test_new_cards_carry_the_color_on(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene = preview.map_scene
+    scene.clearSelection()
+    scene.cards["c1"].setSelected(True)
+    scene.set_color("green")
+    child = scene.add_child(scene.cards["c1"])
+    sibling = scene.add_sibling(scene.cards["c1"])
+    assert child.card.color == sibling.card.color == "green"
+    free = preview.canvas.add_card(QPointF(0, 600), "Loose")
+    assert free.card.color == "green"  # the color last used
+    free.finish_edit()
+    assert parsed(tab).cards[-1].color == "green"
 
 
 def test_checklist_rows_while_typing(qtbot: QtBot, tmp_path: Path) -> None:
@@ -151,7 +168,10 @@ def test_checklist_rows_while_typing(qtbot: QtBot, tmp_path: Path) -> None:
     qtbot.keyClicks(canvas, "jam")
     qtbot.keyClick(canvas, Qt.Key.Key_Return)
     qtbot.keyClick(canvas, Qt.Key.Key_Return)  # an empty row ends the list
-    assert parsed(tab).card("c1").text == "Root\n- [ ] eggs\n- [ ] jam"  # type: ignore[union-attr]
+    qtbot.keyClicks(canvas, "note")
+    qtbot.keyClick(canvas, Qt.Key.Key_Escape)
+    text = parsed(tab).card("c1").text  # type: ignore[union-attr]
+    assert text == "Root\n- [ ] eggs\n- [ ] jam\nnote"
     assert mm.progress(scene.cards["c1"].card.text) == (0, 2)
 
 
@@ -164,7 +184,7 @@ def test_selected_card_keys(qtbot: QtBot, tmp_path: Path) -> None:
     scene.cards["c1"].setSelected(True)
     qtbot.keyClick(canvas, Qt.Key.Key_Right)  # arrows move between cards
     assert scene.selected_cards() == [scene.cards["c2"]]
-    qtbot.keyClick(canvas, Qt.Key.Key_7)
+    qtbot.keyClick(canvas, Qt.Key.Key_6)
     assert parsed(tab).card("c2").color == "orange"  # type: ignore[union-attr]
     qtbot.keyClick(canvas, Qt.Key.Key_Right, Qt.KeyboardModifier.AltModifier)
     assert parsed(tab).card("c2").x == 310  # type: ignore[union-attr]
@@ -332,3 +352,110 @@ def test_alt_drag_copies_and_the_handle_sets_the_width(qtbot: QtBot, tmp_path: P
     qtbot.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=wider)
     width = parsed(tab).card("c1").width  # type: ignore[union-attr]
     assert width > 200 and width % 8 == 0
+
+
+def test_line_arrows_and_flow(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene = preview.map_scene
+    scene.clearSelection()
+    scene.line_items()[0].setSelected(True)
+    toolbar = preview.canvas.toolbar
+    toolbar._appear()
+    toolbar.arrow_start.click()
+    toolbar.flow.click()
+    saved = parsed(tab).lines[0]
+    assert (saved.arrow_start, saved.flow) == (True, True)
+    assert scene._flow.isActive()  # the dashes run while the map is shown
+    phase = scene.flow_phase
+    qtbot.waitUntil(lambda: scene.flow_phase != phase, timeout=2_000)
+    toolbar.flow.click()
+    assert not scene._flow.isActive()
+
+
+def test_the_keys_panel_follows_what_you_do(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, _tab, _page, preview = open_map(qtbot, tmp_path)
+    keys, scene = preview.canvas.keys, preview.map_scene
+    scene.clearSelection()
+    assert "New card" in keys.table.text()
+    scene.cards["c1"].setSelected(True)
+    assert "Card below" in keys.table.text()
+    scene.edit_card(scene.cards["c1"])
+    assert "Next card" in keys.table.text()
+    scene.cards["c1"].finish_edit()
+    keys.fold()
+    assert not keys.table.isVisibleTo(keys)
+    keys.fold()
+    assert keys.table.isVisibleTo(keys)
+
+
+def test_images_in_an_unsaved_map_wait_and_follow_it(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from forge.core import map_images
+    from forge.ui import file_dialogs
+
+    window = MainWindow(Settings())
+    qtbot.addWidget(window)
+    tab = window.new_mind_map()
+    preview = window.page_of(tab).preview
+    assert isinstance(preview, MindMapPreview)
+    image = QImage(32, 16, QImage.Format.Format_RGB32)
+    image.fill(QColor("plum"))
+    card = preview.canvas.add_image(image, QPointF(0, 0))
+    assert card is not None
+    waiting = Path(card.card.link)
+    assert waiting.is_file() and map_images.stored_files(tab.text()) == [waiting]
+
+    target = tmp_path / "idea dump.forgemap"
+    monkeypatch.setattr(file_dialogs, "get_save_file", lambda *_args, **_kw: (str(target), ""))
+    assert window.save_as(tab)
+    link = parsed(tab).cards[0].link
+    assert link.startswith("images/idea dump-") and (tmp_path / link).is_file()
+    assert link in target.read_text(encoding="utf-8")
+    assert not waiting.exists()
+
+    # A second unsaved map that is closed without saving takes its images along.
+    other = window.new_mind_map()
+    other_preview = window.page_of(other).preview
+    assert isinstance(other_preview, MindMapPreview)
+    other_card = other_preview.canvas.add_image(image, QPointF(0, 0))
+    assert other_card is not None
+    other_waiting = Path(other_card.card.link)
+    monkeypatch.setattr(window, "_confirm_discard", lambda _tab: True)
+    window.close_tab(other)
+    assert not other_waiting.exists()
+
+
+def test_typing_formats_and_card_layout(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene, canvas = preview.map_scene, preview.canvas
+    canvas.setFocus()
+    root = scene.cards["c1"]
+    scene.edit_card(root)
+    editor = root.editor
+    assert editor is not None
+    cursor = editor.textCursor()
+    cursor.select(cursor.SelectionType.WordUnderCursor)
+    editor.setTextCursor(cursor)
+    qtbot.keyClick(canvas, Qt.Key.Key_B, Qt.KeyboardModifier.ControlModifier)
+    toolbar = canvas.toolbar
+    toolbar._appear()
+    assert toolbar.isVisible() and toolbar.text_tools.isVisible()  # the bar stays while typing
+    toolbar.aligns["left"].click()
+    toolbar.larger.click()
+    qtbot.keyClick(canvas, Qt.Key.Key_Escape)
+    saved = parsed(tab).card("c1")
+    assert saved is not None
+    assert (saved.text, saved.align, saved.size) == ("**Root**", "left", "large")
+
+
+def test_a_tab_typed_into_a_card_makes_a_connected_card(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene = preview.map_scene
+    root = scene.cards["c1"]
+    scene.edit_card(root)
+    assert root.editor is not None
+    root.editor.textCursor().insertText("\t")  # how macOS may deliver Tab
+    qtbot.waitUntil(lambda: len(scene.cards) == 3)
+    assert parsed(tab).card("c1").text == "Root"  # type: ignore[union-attr]
+    assert scene.editing_card() is not root

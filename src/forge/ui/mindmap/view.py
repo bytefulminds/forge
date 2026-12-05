@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6 import sip
@@ -16,6 +15,7 @@ from PyQt6.QtGui import (
     QDragMoveEvent,
     QDropEvent,
     QGuiApplication,
+    QHideEvent,
     QImage,
     QKeyEvent,
     QKeySequence,
@@ -23,14 +23,18 @@ from PyQt6.QtGui import (
     QNativeGestureEvent,
     QPainter,
     QPaintEvent,
+    QResizeEvent,
+    QShowEvent,
     QWheelEvent,
 )
 from PyQt6.QtWidgets import QGraphicsView, QInputDialog, QMenu, QToolTip, QWidget
 
+from forge.core import map_images
 from forge.core import mindmap as mm
 from forge.i18n.translator import tr
 from forge.ui import image_paste
 from forge.ui.mindmap.items import CardEditor, CardItem, LineItem, body_font
+from forge.ui.mindmap.keys import KeyPanel
 from forge.ui.mindmap.scene import MapScene
 from forge.ui.mindmap.toolbar import MapToolbar, color_names
 
@@ -89,12 +93,13 @@ class MapView(QGraphicsView):
         # Until the user zooms, pans or clicks, the whole map stays in view.
         self.interacted = False
         self._space = False
-        # Asks the user to save first (an image needs a folder): the map's path.
-        self.save_first: Callable[[], Path | None] | None = None
         self.toolbar = MapToolbar(self)
         self.toolbar.apply_theme(scene.theme)
+        self.keys = KeyPanel(self)
+        self.keys.apply_theme(scene.theme)
         scene.selectionChanged.connect(self._selection_changed)
         scene.editing_changed.connect(self._editing_changed)
+        scene.editing_moved.connect(self._editing_moved)
         scene.changed.connect(lambda _text: self.toolbar.refresh())
         viewport = self.viewport()
         if viewport is not None:
@@ -114,16 +119,19 @@ class MapView(QGraphicsView):
     def _selection_changed(self) -> None:
         if sip.isdeleted(self):
             return
+        self.keys.refresh()
         if self.dragging() or not self.map_scene().selectedItems():
             self.toolbar.dismiss()
         else:
             self.toolbar.schedule()
 
     def _editing_changed(self, editing: bool) -> None:
-        if editing:
-            self.toolbar.dismiss()
-        else:
-            self.toolbar.schedule()
+        self.keys.refresh()
+        self.toolbar.schedule()  # while typing it holds the text tools
+
+    def _editing_moved(self) -> None:
+        if self.toolbar.isVisible():
+            self.toolbar.follow()
 
     # Zoom and pan
     def zoom(self) -> float:
@@ -159,6 +167,19 @@ class MapView(QGraphicsView):
             self.scale(MIN_ZOOM, MIN_ZOOM)
         self.centerOn(rect.center())
         self._zoomed()
+
+    def resizeEvent(self, event: QResizeEvent | None) -> None:
+        super().resizeEvent(event)
+        self.keys.place()
+
+    def showEvent(self, event: QShowEvent | None) -> None:
+        super().showEvent(event)
+        self.keys.refresh()
+        self.map_scene().update_flow()
+
+    def hideEvent(self, event: QHideEvent | None) -> None:
+        super().hideEvent(event)
+        self.map_scene().update_flow()
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:
         super().scrollContentsBy(dx, dy)
@@ -241,7 +262,7 @@ class MapView(QGraphicsView):
 
     def add_card(self, at: QPointF, typed: str = "") -> CardItem:
         scene = self.map_scene()
-        item = scene.add_card(at)
+        item = scene.add_card(at, color=scene.last_color)
         item.is_new = True
         scene.edit_card(item, typed)
         return item
@@ -265,7 +286,14 @@ class MapView(QGraphicsView):
     @staticmethod
     def _is_map_shortcut(event: QKeyEvent) -> bool:
         command = event.modifiers() & Qt.KeyboardModifier.ControlModifier
-        return bool(command) and event.key() in (Qt.Key.Key_L, Qt.Key.Key_D)
+        return bool(command) and event.key() in (
+            Qt.Key.Key_L,
+            Qt.Key.Key_D,
+            Qt.Key.Key_0,
+            Qt.Key.Key_Equal,
+            Qt.Key.Key_Plus,
+            Qt.Key.Key_Minus,
+        )
 
     def focusNextPrevChild(self, next: bool) -> bool:
         return False  # Tab adds a connected card instead of moving the focus
@@ -318,16 +346,22 @@ class MapView(QGraphicsView):
             scene.add_task_row(single)
         elif key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             scene.delete_selected()
-        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and single:
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and single and shift:
             scene.edit_card(scene.add_sibling(single))
-        elif key == Qt.Key.Key_F2 and single:
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2) and single:
             scene.edit_card(single)
+        elif command and key == Qt.Key.Key_0:
+            self.fit()
+        elif command and key in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            self.zoom_by(1.2)
+        elif command and key == Qt.Key.Key_Minus:
+            self.zoom_by(1 / 1.2)
         elif key == Qt.Key.Key_Tab and single:
             scene.edit_card(scene.add_child(single))
         elif key == Qt.Key.Key_Space and not event.isAutoRepeat():
             self._space = True
-        elif Qt.Key.Key_1 <= key <= Qt.Key.Key_8 and (cards or lines) and not command and not alt:
-            scene.set_color(mm.COLORS[key - Qt.Key.Key_1])
+        elif Qt.Key.Key_0 <= key <= Qt.Key.Key_7 and (cards or lines) and not command and not alt:
+            scene.set_color(mm.COLORS[key - Qt.Key.Key_0])
         elif key in _ARROWS and (cards or single):
             dx, dy = _ARROWS[Qt.Key(key)]
             if alt:
@@ -343,8 +377,6 @@ class MapView(QGraphicsView):
             self.zoom_by(1.2)
         elif key == Qt.Key.Key_Minus:
             self.zoom_by(1 / 1.2)
-        elif key == Qt.Key.Key_0:
-            self.fit()
         elif key == Qt.Key.Key_Escape:
             scene.clearSelection()
         elif text and text.isprintable() and not text.isdigit() and not command:
@@ -400,14 +432,18 @@ class MapView(QGraphicsView):
 
     def add_image(self, image: QImage, at: QPointF) -> CardItem | None:
         scene = self.map_scene()
-        if scene.path is None and self.save_first is not None:
-            scene.path = self.save_first()
-        if scene.path is None:
-            self._notice(tr("Save the mind map first, so Forge knows where to put the image."))
-            return None
-        saved = image_paste.save_image(scene.path, image)
+        if scene.path is not None:
+            saved = image_paste.save_image(scene.path, image)
+            folder = scene.path.parent
+        else:
+            # Not saved yet: the image waits in Forge's own folder until it is.
+            if scene.store is None:
+                scene.store = map_images.new_folder()
+            folder = scene.store
+            document = folder / (map_images.WAITING_STEM + mm.EXTENSION)
+            saved = image_paste.save_image(document, image, subfolder="")
         if saved is None:
-            self._notice(tr("Could not save the image in {folder}.", folder=str(scene.path.parent)))
+            self._notice(tr("Could not save the image in {folder}.", folder=str(folder)))
             return None
         added = scene.add_stack([("", mm.link_for(saved, scene.path))], at)
         return added[0] if added else None
@@ -483,7 +519,7 @@ class MapView(QGraphicsView):
         scene = self.map_scene()
         colors = menu.addMenu(tr("Color"))
         assert colors is not None
-        for number, (color, name) in enumerate(color_names().items(), start=1):
+        for number, (color, name) in enumerate(color_names().items()):
             action = QAction(f"{name}\t{number}", colors)
             action.setCheckable(True)
             action.setChecked(current == color)
@@ -520,11 +556,17 @@ class MapView(QGraphicsView):
         dashed.setCheckable(True)
         dashed.setChecked(item.line.dashed)
         dashed.toggled.connect(scene.set_dashed)
-        arrow = menu.addAction(tr("Arrow at the end"))
-        assert arrow is not None
-        arrow.setCheckable(True)
-        arrow.setChecked(item.line.arrow)
-        arrow.toggled.connect(scene.set_arrow)
+        toggles = (
+            (tr("Arrow at the start"), item.line.arrow_start, scene.set_arrow_start),
+            (tr("Arrow at the end"), item.line.arrow, scene.set_arrow),
+            (tr("Flowing line, from start to end"), item.line.flow, scene.set_flow),
+        )
+        for label, checked, apply in toggles:
+            action = menu.addAction(label)
+            assert action is not None
+            action.setCheckable(True)
+            action.setChecked(checked)
+            action.toggled.connect(apply)
         menu.addAction(tr("Reset where the line meets the cards"), scene.reset_anchors)
         menu.addSeparator()
         menu.addAction(tr("Remove Connection"), scene.delete_selected)
@@ -565,7 +607,6 @@ class MapView(QGraphicsView):
             int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
             tr(
                 "Double-click anywhere, or just start typing, to add a card.\n"
-                "Enter adds the next card, Tab a connected one.\n"
                 "Drop files or paste a screenshot or a list here."
             ),
         )
