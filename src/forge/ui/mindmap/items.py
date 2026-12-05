@@ -983,8 +983,15 @@ class LineItem(QGraphicsPathItem):
         self.update_path()
 
     def anchors(self) -> tuple[Anchor, Anchor]:
-        auto = geometry.automatic(self.source.scene_body(), self.target.scene_body())
-        return (self.line.source_anchor or auto[0], self.line.target_anchor or auto[1])
+        """Where the line meets its cards. A line nobody placed (older maps,
+        a reset) gets its places once and keeps them, so it never jumps from
+        side to side while cards move."""
+        line = self.line
+        if line.source_anchor is None or line.target_anchor is None:
+            auto = geometry.automatic(self.source.scene_body(), self.target.scene_body())
+            line.source_anchor = line.source_anchor or auto[0]
+            line.target_anchor = line.target_anchor or auto[1]
+        return line.source_anchor, line.target_anchor
 
     def ends(self) -> tuple[QPointF, QPointF]:
         path = self.path()
@@ -1065,6 +1072,13 @@ class LineItem(QGraphicsPathItem):
         if (at - start).manhattanLength() <= reach * 1.4:
             return "source"
         return None
+
+    def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value: object) -> object:
+        if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
+            # Selected, the line sits above the cards: its end dots are on a
+            # card's edge and must be reachable there.
+            self.setZValue(3 if self.isSelected() else 0)
+        return super().itemChange(change, value)
 
     def mousePressEvent(self, event: QGraphicsSceneMouseEvent | None) -> None:
         if event is None:

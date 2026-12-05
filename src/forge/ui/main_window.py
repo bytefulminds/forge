@@ -17,6 +17,7 @@ from PyQt6.QtGui import (
     QAction,
     QActionGroup,
     QCloseEvent,
+    QColor,
     QDesktopServices,
     QDragEnterEvent,
     QDropEvent,
@@ -68,7 +69,7 @@ from forge.extensions.api import EditorHandle
 from forge.i18n.catalog import LANGUAGES
 from forge.i18n.translator import current_language, tr
 from forge.themes.theme import SYSTEM_THEME_ID, THEME_CHOICES, Theme, get_theme
-from forge.ui import file_dialogs, image_paste, message_box
+from forge.ui import file_dialogs, image_paste, markdown_render, message_box
 from forge.ui.appearance import apply_theme as apply_app_theme
 from forge.ui.appearance import round_popup_menus, system_prefers_dark
 from forge.ui.document_page import DocumentPage
@@ -81,9 +82,10 @@ from forge.ui.goto_dialog import GoToLineDialog
 from forge.ui.icons import status_pixmap
 from forge.ui.language_picker import LanguageMenu
 from forge.ui.mindmap import empty_map_text
+from forge.ui.mindmap.toolbar import color_names
 from forge.ui.notice_bar import Notice, NoticeBar
 from forge.ui.preferences import PreferencesDialog, theme_label
-from forge.ui.status_bar import ForgeStatusBar
+from forge.ui.status_bar import ForgeStatusBar, dot_icon
 from forge.ui.title_bar import STATUS_ICON_SIZE, EdgeResizer, WindowHeader
 from forge.ui.updater import Updater
 
@@ -254,7 +256,11 @@ class MainWindow(QMainWindow):
                 app.installEventFilter(self._resizer)
             self._update_frame_margins()
         self.status = ForgeStatusBar(
-            self._language_menu, self._eol_status_menu, self._encoding_status_menu, self
+            self._language_menu,
+            self._eol_status_menu,
+            self._encoding_status_menu,
+            self,
+            code_color_menu=self._code_color_menu,
         )
         self.status.position.clicked.connect(self.go_to_line)
         self.status.delimiter.clicked.connect(
@@ -342,6 +348,9 @@ class MainWindow(QMainWindow):
         page = DocumentPage(tab, self.theme, self._toolbar_items)
         page.toolbar.mode_chosen.connect(lambda mode, t=tab: self.set_view_mode(t, mode))
         page.open_requested.connect(self.open_path)
+        page.image_paste_requested.connect(
+            lambda line, column, t=tab: self._paste_image_in_preview(t, line, column)
+        )
         page.toolbar.wrap_toggled.connect(self._view_actions["wrap"].setChecked)
         page.toolbar.set_wrap(self.settings.editor.word_wrap)
         page.toolbar.setVisible(self.settings.editor.show_toolbar)
@@ -1201,15 +1210,41 @@ class MainWindow(QMainWindow):
                 return True
         if tab.language.id != "markdown" or tab.isReadOnly():
             return False
-        image = image_paste.clipboard_image()
-        if image is None:
+        if image_paste.clipboard_image() is None:
             return False
+        page = self.page_of(tab)
+        if page.mode == "preview" and getattr(page.preview, "activate_after_render", None):
+            self._paste_image_in_preview(tab, -1, 0)  # Edit > Paste while reading
+            return True
+        alt = tab.selectedText() or image_paste.default_alt()
+        saved = self._save_clipboard_image(tab)
+        if saved is not None and tab.doc.path is not None:
+            tab.replaceSelectedText(image_paste.markdown_reference(tab.doc.path, saved, alt))
+        return True
+
+    def _paste_image_in_preview(self, tab: DocumentTab, line: int, column: int) -> None:
+        """Pasted while typing in (or reading) the Markdown preview."""
+        page = self.page_of(tab)
+        saved = self._save_clipboard_image(tab)
+        if saved is None or tab.doc.path is None:
+            page.edit_after_render(line, column) if line >= 0 else page.refresh()
+            return
+        reference = image_paste.markdown_reference(tab.doc.path, saved, image_paste.default_alt())
+        after = page.insert_at(line, column, reference)
+        page.edit_after_render(*after)
+
+    def _save_clipboard_image(self, tab: DocumentTab) -> Path | None:
+        """The clipboard's image, saved in images/ next to the document (which
+        is saved first when it is new). None when there is none or it failed."""
+        image = image_paste.clipboard_image()
+        if image is None or tab.isReadOnly():
+            return None
         if tab.doc.path is None:
             self.status.showMessage(
                 tr("Save the document first, so Forge knows where to put the image."), 6000
             )
             if not self.save_as(tab) or tab.doc.path is None:
-                return True
+                return None
         document = tab.doc.path
         saved = image_paste.save_image(document, image)
         if saved is None:
@@ -1218,13 +1253,11 @@ class MainWindow(QMainWindow):
                 APP_NAME,
                 tr("Could not save the image in {folder}.", folder=str(document.parent / "images")),
             )
-            return True
-        alt = tab.selectedText() or image_paste.default_alt()
-        tab.replaceSelectedText(image_paste.markdown_reference(document, saved, alt))
+            return None
         self.status.showMessage(
             tr("Image saved as {path}.", path=saved.relative_to(document.parent).as_posix()), 6000
         )
-        return True
+        return saved
 
     def _discard_tab(self, tab: DocumentTab) -> None:
         self._remove_tab(tab)
@@ -1515,9 +1548,27 @@ class MainWindow(QMainWindow):
                 self.page_of(tab).apply_theme(theme)
         if hasattr(self, "extension_events"):
             self.extension_events.emit("theme_changed", theme)
+        self._sync_code_color(theme)
         current = self.current_tab()
         if current is not None:
             self._update_document_state(current)
+
+    def _sync_code_color(self, theme: Theme) -> None:
+        chosen = self.settings.appearance.inline_code_color
+        for color, action in self._code_color_actions.items():
+            action.setIcon(dot_icon(QColor(markdown_render.inline_code(theme, color))))
+            action.setChecked(color == chosen)
+        self.status.set_code_color(QColor(markdown_render.inline_code(theme, chosen)))
+
+    def set_inline_code_color(self, color: str) -> None:
+        """Color `inline code` in the Markdown previews ("" = the theme's color)."""
+        self.settings.appearance.inline_code_color = color
+        markdown_render.inline_code_color = color
+        for tab in self.all_tabs():
+            if tab.page is not None and tab.language.id == "markdown":
+                self.page_of(tab).apply_theme(self.theme)
+        self._sync_code_color(self.theme)
+        self.settings.save()
 
     def apply_appearance(self) -> None:
         """Apply the configured theme; "system" follows the OS dark/light setting."""
@@ -1527,6 +1578,7 @@ class MainWindow(QMainWindow):
         system_dark = (
             system_prefers_dark(app) if follow_system and isinstance(app, QApplication) else True
         )
+        markdown_render.inline_code_color = self.settings.appearance.inline_code_color
         self._applying_theme = True
         try:
             self.apply_theme(get_theme(theme_id, system_dark), follow_system)
@@ -1831,6 +1883,19 @@ class MainWindow(QMainWindow):
         self._encoding_status_menu.convert_chosen.connect(self.convert_encoding)
         round_popup_menus(self._eol_status_menu)
         round_popup_menus(self._encoding_status_menu)
+        self._code_color_menu = QMenu(tr("Inline code color"), self)
+        group = QActionGroup(self._code_color_menu)
+        self._code_color_actions: dict[str, QAction] = {}
+        names = {"": tr("Theme color")}
+        names.update({k: v for k, v in color_names().items() if k != "default"})
+        for color, name in names.items():
+            action = QAction(name, self._code_color_menu)
+            self._code_color_menu.addAction(action)
+            action.setCheckable(True)
+            action.setActionGroup(group)
+            action.triggered.connect(lambda _=False, c=color: self.set_inline_code_color(c))
+            self._code_color_actions[color] = action
+        round_popup_menus(self._code_color_menu)
 
         self._language_menu = LanguageMenu(tr("&Language"), all_languages(), self)
         self._language_menu.language_chosen.connect(self.set_document_language)

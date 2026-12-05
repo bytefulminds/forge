@@ -30,6 +30,7 @@ from forge.i18n.translator import current_language, tr
 from forge.themes.theme import SYSTEM_THEME_ID, THEME_CHOICES
 from forge.ui import global_hotkey
 from forge.ui.framed_dialog import FramedDialog
+from forge.ui.mindmap.toolbar import color_names
 
 DEFAULT_SNIP_KEY = "Ctrl+Alt+Shift+S"
 
@@ -159,7 +160,19 @@ class PreferencesDialog(FramedDialog):
         self.language.setCurrentIndex(
             max(0, self.language.findData(self.settings.appearance.language))
         )
+        self.code_color = QComboBox(self)
+        self.code_color.addItem(tr("Theme color"), "")
+        for color, name in color_names().items():
+            if color != "default":
+                self.code_color.addItem(name, color)
+        self.code_color.setCurrentIndex(
+            max(0, self.code_color.findData(self.settings.appearance.inline_code_color))
+        )
+        self.code_color.setToolTip(
+            tr("The color of `inline code` in the Markdown preview. Code blocks keep their colors.")
+        )
         form.addRow(tr("Theme"), self.theme)
+        form.addRow(tr("Inline code color"), self.code_color)
         form.addRow(tr("Interface language"), self.language)
         self.restart_note = QLabel(tr("The interface language changes after restarting Forge."))
         self.restart_note.setObjectName("prefNote")
@@ -244,7 +257,7 @@ class PreferencesDialog(FramedDialog):
 
         for spin in (self.font_size, self.tab_width, self.autocomplete_threshold):
             spin.valueChanged.connect(self._changed)
-        for combo in (self.font_family, self.indent, self.theme, self.language):
+        for combo in (self.font_family, self.indent, self.theme, self.code_color, self.language):
             combo.currentIndexChanged.connect(self._changed)
         for box in (
             self.word_wrap,
@@ -285,6 +298,7 @@ class PreferencesDialog(FramedDialog):
         ed.auto_close_brackets = self.auto_close.isChecked()
         self.settings.appearance.theme = str(self.theme.currentData())
         self.settings.appearance.language = str(self.language.currentData())
+        self.settings.appearance.inline_code_color = str(self.code_color.currentData())
         self.settings.general.remember_session = self.remember_session.isChecked()
         self.settings.general.native_file_dialogs = self.native_dialogs.isChecked()
         self.settings.updates.check_automatically = self.check_updates.isChecked()

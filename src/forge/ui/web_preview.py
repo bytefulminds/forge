@@ -228,6 +228,13 @@ class _Bridge(QObject):
             preview._activation = (line, column) if line >= 0 else None
             preview.refresh_requested.emit()
 
+    @pyqtSlot(int, int)
+    def pasteImage(self, line: int, column: int) -> None:
+        preview = self._target()
+        if preview is not None:
+            preview._active = None
+            preview.image_paste_requested.emit(line, column)
+
     @pyqtSlot(bool, int, int)
     def undo(self, redo: bool, line: int, column: int) -> None:
         preview = self._target()
@@ -347,6 +354,10 @@ const COPIED = {json.dumps(tr("Copied"))};
             if self._ratio is not None:
                 page.runJavaScript(f"forgeScroll({self._ratio})")
 
+    def activate_after_render(self, line: int, column: int) -> None:
+        self._active = None
+        self._activation = (line, column)
+
     def written(self, text: str) -> None:
         """The document now holds ``text`` after an edit made on the page."""
         self._expected = text.replace("\r\n", "\n")
@@ -368,6 +379,13 @@ const COPIED = {json.dumps(tr("Copied"))};
 
     def show_document(self, text: str, path: Path | None) -> None:
         base = QUrl.fromLocalFile(str(path.parent) + "/") if path is not None else _default_base()
+        if (
+            self._active is not None
+            and self._activation is None
+            and base == self._base
+            and text.replace("\r\n", "\n") == self._expected
+        ):
+            return  # typing in a block: the page renders again when it is left
         self._text = text
         call = self._render_call(text)
         if base != self._base:

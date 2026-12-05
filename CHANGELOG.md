@@ -4,7 +4,7 @@ All notable changes to Forge. The newest version is at the top. Versions follow
 [semantic versioning](https://semver.org). The release notes on GitLab are taken from
 this file by `scripts/release_notes.py`, so every release needs a section here.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-05
 
 ### Added
 
@@ -15,17 +15,18 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
     highlight and strikethrough marks, eight colors (keys `0` to `7`), and a link to a
     file, picture (shown in the card) or web page.
   - Boards: named columns, named rows, or both, each with an optional color, drawn
-    behind the cards to give the space a meaning (phases, categories). Several per map; they never hold or move
-    cards.
+    behind the cards to give the space a meaning (phases, categories). Several per map;
+    they never hold or move cards.
   - Screenshots pasted into a map that was never saved wait in Forge's data folder and
     move next to the map when it is saved; closing without saving removes them.
   - Capture by keyboard: just type for a card, `Shift+Enter` for the next one, `Tab` for
     a connected one, `Ctrl+L` for a checklist row, arrow keys to move between cards. New
     cards keep the color of the card they come from. A panel in the corner always shows
-    the keys for what you are doing.
+    the keys for what you are doing; its minimize button folds it into a `?`.
   - Lines start and end exactly where you draw them on a card's edge and stay there;
     give them their own color, a dashed style, arrows at either end or a flowing line
-    whose dashes run from start to end, and drag their ends to move them.
+    whose dashes run from start to end, drag their ends to move them, and reverse their
+    direction.
   - A small toolbar above the selection; drop files, paste screenshots, lists and
     indented outlines (as connected cards); duplicate and Alt-drag to copy.
   - The file is readable JSON, so saving, undo and git work as for any document.
@@ -33,9 +34,15 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
   its Markdown in place, marks dimmed; Enter continues paragraphs and lists, the arrow
   keys move between blocks, `Ctrl+B`/`I`/`E`/`K` format. Only the edited lines change in
   the file. Task boxes can be ticked in the preview.
-- Markdown: paste an image (a screenshot, the Snipping Tool's result) and Forge saves it
-  as PNG in an `images` folder next to the document and links it. The Snipping Tool has
-  an *Insert in ...* button for the open Markdown document or mind map.
+- Markdown: paste an image (a screenshot, the Snipping Tool's result), in the text or the
+  preview, and Forge saves it as PNG in an `images` folder next to the document and
+  links it.
+- Markdown preview: code blocks are colored like in the editor, for every language Forge
+  knows.
+- The Snipping Tool has an *Insert in ...* button for the open Markdown document or mind
+  map.
+- Markdown preview: choose the color of `inline code` (the theme's, or one of seven
+  colors) from the status bar or Preferences.
 - Closing brackets in JSON, C#, JavaScript and other languages with braces: `{`, `[` and
   `(` get their partner, `Enter` between them indents the new line and puts the closing
   bracket on its own line, typing the closing bracket steps over it. Preferences can turn
@@ -48,8 +55,8 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
 
 - macOS: double-clicking the title bar zooms the window again (or minimizes it, as set in
   System Settings), and double-clicking a window edge or corner stretches it to the edge
-  of the screen. On Windows a double-click on the top or bottom edge stretches the window to the
-  full height.
+  of the screen. On Windows a double-click on the top or bottom edge stretches the window
+  to the full height.
 
 ## [0.3.0] - 2026-11-16
 

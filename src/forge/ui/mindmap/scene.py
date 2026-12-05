@@ -423,10 +423,21 @@ class MapScene(QGraphicsScene):
         self.commit()
 
     def reset_anchors(self) -> None:
+        """The middles of the sides that face each other, chosen once and kept."""
         for line in self.selected_lines():
             line.line.source_anchor = None
             line.line.target_anchor = None
-            line.update_path()
+            line.update_path()  # anchors() places them, and keeps them
+        self.commit()
+
+    def reverse_lines(self) -> None:
+        """Swap the ends of the selected lines: arrows and flow turn around."""
+        for item in self.selected_lines():
+            line = item.line
+            line.source, line.target = line.target, line.source
+            line.source_anchor, line.target_anchor = line.target_anchor, line.source_anchor
+            item.source, item.target = item.target, item.source
+            item.update_path()
         self.commit()
 
     def set_link(self, item: CardItem, link: str) -> None:

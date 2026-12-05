@@ -262,7 +262,8 @@ def test_line_style_from_the_toolbar(qtbot: QtBot, tmp_path: Path) -> None:
     saved = parsed(tab).lines[0]
     assert (saved.color, saved.dashed, saved.arrow) == ("green", True, True)
     toolbar.reset.click()
-    assert parsed(tab).lines[0].source_anchor is None
+    saved = parsed(tab).lines[0]  # the facing sides, placed once and kept
+    assert (saved.source_anchor, saved.target_anchor) == (Anchor("r", 0.5), Anchor("l", 0.5))
 
 
 def test_links_open_in_forge(qtbot: QtBot, tmp_path: Path) -> None:
@@ -383,9 +384,47 @@ def test_the_keys_panel_follows_what_you_do(qtbot: QtBot, tmp_path: Path) -> Non
     assert "Next card" in keys.table.text()
     scene.cards["c1"].finish_edit()
     keys.fold()
+    qtbot.waitUntil(lambda: not keys.animating(), timeout=2_000)
     assert not keys.table.isVisibleTo(keys)
     keys.fold()
+    qtbot.waitUntil(lambda: not keys.animating(), timeout=2_000)
     assert keys.table.isVisibleTo(keys)
+
+
+def test_the_keys_panel_folds_into_its_question_mark(qtbot: QtBot, tmp_path: Path) -> None:
+    from forge.ui.mindmap.keys import KeyPanel
+
+    window, _tab, _page, preview = open_map(qtbot, tmp_path)
+    window.resize(1000, 700)
+    window.show()
+    keys = preview.canvas.keys
+    qtbot.waitUntil(keys.isVisible, timeout=2_000)
+    assert keys.minimize.isVisibleTo(keys)  # a visible way to fold it
+    open_size = keys.size()
+    bottom_left = keys.geometry().bottomLeft()
+    toggle_at = keys.toggle.mapTo(keys, keys.toggle.rect().topLeft())
+    try:
+        keys.minimize.click()
+        assert keys.animating()
+        sizes: list[int] = []
+        keys._animation.valueChanged.connect(lambda _v: sizes.append(keys.height()))
+        qtbot.waitUntil(lambda: not keys.animating(), timeout=2_000)
+        assert KeyPanel.folded
+        # It shrank step by step into the button, anchored at the bottom left.
+        assert len(sizes) > 2 and sizes == sorted(sizes, reverse=True)
+        assert keys.width() < open_size.width() / 4
+        assert keys.height() < open_size.height() / 4
+        assert keys.geometry().bottomLeft() == bottom_left
+        # The question mark is still in the same place inside the button.
+        assert keys.toggle.mapTo(keys, keys.toggle.rect().topLeft()) == toggle_at
+        assert not keys.table.isVisibleTo(keys)
+        keys.toggle.click()
+        qtbot.waitUntil(lambda: not keys.animating(), timeout=2_000)
+        assert keys.size() == open_size
+        assert keys.geometry().bottomLeft() == bottom_left
+        assert keys.table.isVisibleTo(keys)
+    finally:
+        KeyPanel.folded = False
 
 
 def test_images_in_an_unsaved_map_wait_and_follow_it(
@@ -599,3 +638,63 @@ def test_a_color_per_row_or_column(qtbot: QtBot, tmp_path: Path) -> None:
     assert [r.color for r in rows] == ["", "red"]
     qtbot.keyClick(canvas, Qt.Key.Key_0)  # no color again
     assert parsed(tab).boards[0].rows[1].color == ""
+
+
+def test_lines_never_flip_and_can_be_reversed(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)  # MAP: a line without anchors
+    scene = preview.map_scene
+    child = scene.cards["c2"]
+    child.setPos(0, 400)  # now below: an automatic line would jump to top and bottom
+    scene.commit()
+    saved = parsed(tab).lines[0]
+    assert (saved.source_anchor, saved.target_anchor) == (Anchor("r", 0.5), Anchor("l", 0.5))
+    scene.clearSelection()
+    scene.line_items()[0].setSelected(True)
+    scene.reset_anchors()  # placed again for where the cards are now, then kept
+    saved = parsed(tab).lines[0]
+    assert (saved.source_anchor, saved.target_anchor) == (Anchor("b", 0.5), Anchor("t", 0.5))
+    child.setPos(300, 0)
+    scene.commit()
+    assert parsed(tab).lines[0].source_anchor == Anchor("b", 0.5)
+    scene.line_items()[0].line.arrow = True
+    scene.reverse_lines()
+    saved = parsed(tab).lines[0]
+    assert (saved.source, saved.target, saved.arrow) == ("c2", "c1", True)
+    assert (saved.source_anchor, saved.target_anchor) == (Anchor("t", 0.5), Anchor("b", 0.5))
+
+
+def test_dragging_the_end_dot_of_a_selected_line(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene, canvas = preview.map_scene, preview.canvas
+    viewport = canvas.viewport()
+    assert viewport is not None
+    line = scene.line_items()[0]
+    scene.clearSelection()
+    line.setSelected(True)
+    child = scene.cards["c2"]
+    start = canvas.mapFromScene(line.ends()[1])  # on the edge of the card
+    target = canvas.mapFromScene(geometry.point(child.scene_body(), Anchor("t", 0.5)))
+    qtbot.mousePress(viewport, Qt.MouseButton.LeftButton, pos=start)
+    qtbot.mouseMove(viewport, target)
+    qtbot.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=target)
+    saved = parsed(tab)
+    assert len(saved.lines) == 1 and len(saved.cards) == 2  # no new line or card
+    assert saved.lines[0].target_anchor == Anchor("t", 0.5)
+
+
+def test_holding_space_to_move_around_makes_no_card(qtbot: QtBot, tmp_path: Path) -> None:
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtGui import QKeyEvent
+    from PyQt6.QtWidgets import QApplication
+
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    canvas = preview.canvas
+    canvas.setFocus()
+    preview.map_scene.clearSelection()
+    for repeat in (False, True, True):
+        press = QKeyEvent(
+            QEvent.Type.KeyPress, Qt.Key.Key_Space, Qt.KeyboardModifier.NoModifier, " ", repeat
+        )
+        QApplication.sendEvent(canvas, press)
+    assert canvas._space
+    assert len(parsed(tab).cards) == 2 and preview.map_scene.editing_card() is None

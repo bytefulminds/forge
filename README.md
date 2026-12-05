@@ -8,7 +8,7 @@
   developer reaches for every day. Open a file, get to work. Tools for JSON, CSV, Markdown,
   XML and YAML are built in, not bolted on.**
 
-**Version 0.3.0** · [download](https://gitlab.com/bytefulminds/Forge/-/releases) for macOS, Linux and Windows
+**Version 0.4.0** · [download](https://gitlab.com/bytefulminds/Forge/-/releases) for macOS, Linux and Windows
 
 [![pipeline](https://gitlab.com/bytefulminds/Forge/badges/main/pipeline.svg)](https://gitlab.com/bytefulminds/Forge/-/pipelines)
 ![license: GPL](https://img.shields.io/badge/license-GPL--3.0-5CC8E8)
@@ -18,7 +18,7 @@
 
 ![Forge with a Markdown document and its live preview, including a Mermaid diagram](docs/images/forge-markdown.png)
 
-> **Status:** first release. Feedback and bug reports are welcome in the
+> **Status:** in active development. Feedback and bug reports are welcome in the
 > [issue tracker](https://gitlab.com/bytefulminds/forge/-/issues).
 
 ## Why Forge
@@ -46,8 +46,12 @@ footnotes, code blocks and tables, lines up a messy table and keeps a table of c
 to date.
 
 Type straight in the preview, as in Obsidian or Apple Notes: click a block and it shows its
-Markdown in place, and only the lines you change are written to the file. Paste a screenshot and Forge saves it in an `images` folder
+Markdown in place, and only the lines you change are written to the file. Code blocks are
+colored like in the editor, and you pick the color of `inline code` from the status bar.
+Paste a screenshot, in the text or the preview, and Forge saves it in an `images` folder
 next to the document and links it.
+
+![Typing in the Markdown preview: the paragraph shows its Markdown in place, above a colored Python code block](docs/images/forge-markdown-edit.png)
 
 Draw a flowchart with the mouse: add boxes, drag arrows between them, and Forge writes the
 Mermaid code for you. Flowcharts you wrote by hand open in the same editor.
@@ -61,7 +65,14 @@ and pick up where you left off next time. Capture by keyboard (just type, Enter 
 next card, Tab for a connected one), color cards and lines, and link files, pictures and
 web pages. A `.forgemap` file is readable JSON, so it sits well in git.
 
-![A mind map with colored cards, a checklist, a picture, links to files and the toolbar above a selected card](docs/images/forge-mindmap.png)
+![A mind map of ideas around a central card, with colored branches, a checklist, a picture and a dashed line with arrows](docs/images/forge-mindmap.png)
+
+Put a board behind the cards to give the space a meaning: named columns for phases, rows
+for categories, or both, each with its own color. Cards get bold, italic, code, highlight
+and strikethrough, per line alignment and a size; lines get arrows at either end and a
+flowing dash that shows the direction.
+
+![A board with Ideas, Building and Done columns behind cards, and the toolbar above a selected card](docs/images/forge-mindmap-board.png)
 
 ### JSON: format, validate, explore
 

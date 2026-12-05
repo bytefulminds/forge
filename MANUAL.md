@@ -141,7 +141,8 @@ From top to bottom:
 - **Status bar:**
   - Left: line and column (click to go to a line). For CSV, the column at the cursor.
     When the document has a syntax error, the error appears here; click it to jump there.
-  - Right: language, line endings and encoding. Click any of them to change it.
+  - Right: language, line endings and encoding. Click any of them to change it. Markdown
+    documents also show the color of inline code, CSV documents the delimiter.
 
 Forge has three themes, under Settings > Theme:
 
@@ -339,6 +340,15 @@ Apple Notes:
 - Click below the last block to add a paragraph at the end.
 - **Tick a task** box in the preview and Forge ticks it in the text.
 
+Code blocks in the preview are colored like the editor colors them, for every language
+Forge knows (` ```python `, ` ```json `, ` ```cs `, and short names like `py`, `js`,
+`yml`).
+
+`Inline code` has its own color, the theme's by default. Click **Code** in the status bar
+of a Markdown document (the dot shows the current color), or use *Inline code color* in
+Preferences, to pick blue, green, yellow, red, purple, orange or gray instead. The choice
+holds for every Markdown document; code blocks keep their colors.
+
 Only the lines of the block you change are written to the document, so the rest of the
 file is never reformatted. Typing is one undo step per burst; `Ctrl+Z` works in the
 preview as in the text. Links still open when you click them. The basic preview (without
@@ -349,7 +359,9 @@ the browser engine) shows the document but cannot be edited.
 Paste an image, such as a screenshot or the result of the Snipping Tool, into a Markdown
 document and Forge saves it as a PNG in an `images` folder next to the document, named
 after the document and the time (`notes-20261204-153012.png`), and puts
-`![Screenshot](images/notes-20261204-153012.png)` at the cursor. A new document is saved
+`![Screenshot](images/notes-20261204-153012.png)` at the cursor. This works in the text and
+in the preview: while typing in a block of the preview the link goes where the caret is,
+otherwise at the end of the document. A new document is saved
 first, so Forge knows where the folder goes. The Snipping Tool has an *Insert in ...*
 button that does this in one step.
 
@@ -740,8 +752,9 @@ the line at its bottom; click that line to open it. A link to a file that is gon
 in red.
 
 **Capturing quickly.** A panel in the bottom left corner always shows the keys for what
-you are doing (nothing selected, a card, a line, typing in a card). Click its title to
-fold it away, and the `?` to bring it back.
+you are doing (nothing selected, a card, a line, typing in a card). Click the minimize
+button in its top right corner (or its title) and it folds into its `?`; click the `?` to
+bring it back. It stays folded until you close Forge.
 
 | Key | With a card selected | While typing in a card |
 |---|---|---|
@@ -769,7 +782,11 @@ and drag from there onto another card to connect them, or onto empty canvas for 
 connected card. The line leaves and arrives exactly where you put its ends, snapping to
 the middle and quarter points of a side (hold `Alt` to place it freely), and stays there
 when cards move. Select a line to see a dot at each end: drag one along its card, or onto
-another card. Lines have no direction unless you give them an arrow.
+another card. A line that was never placed by hand (from an older map, or after *Reset
+where the line meets the cards*) gets the middles of the facing sides once, and then
+keeps them, so it does not jump while you move cards. *Reverse the direction* swaps its
+ends, which turns arrows and a flowing line around. Lines have no direction unless you
+give them an arrow.
 
 **The toolbar** appears above the selection, and stays while you type in a card: colors
 for cards and lines; for cards the alignment, the text size and a checklist row; while
@@ -827,7 +844,7 @@ Settings > Preferences (`Ctrl+,`). Changes show immediately; *Cancel* undoes the
 | | Rainbow brackets, rainbow indentation, live syntax checks |
 | | Autocomplete and after how many characters |
 | | Close brackets while typing (on by default), remove spaces at line ends when saving (off by default) |
-| Appearance | Theme (Forge Dark, Forge Blue, Forge Light or follow the system) and interface language (English or Nederlands) |
+| Appearance | Theme (Forge Dark, Forge Blue, Forge Light or follow the system), the color of inline code in the Markdown preview, and interface language (English or Nederlands) |
 | Session | Remember open tabs and unsaved text; use the system file dialogs |
 | Updates | Check for updates automatically, once a day at startup (on by default) |
 | Snipping Tool | Whether the shortcut also works while Forge is in the background (on by default), and which key |

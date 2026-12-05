@@ -111,3 +111,35 @@ def test_ticking_a_task_in_the_preview(qtbot: QtBot, tmp_path: Path) -> None:
     assert "- [ ] bread" in tab.text()
     assert toggle_task("  1. [ ] numbered") == "  1. [x] numbered"
     assert toggle_task("Text with [ ] in it") == "Text with [ ] in it"
+
+
+def test_inline_code_color_from_the_status_bar(qtbot: QtBot, tmp_path: Path) -> None:
+    from forge.themes.tokens import MARK_COLORS
+    from forge.ui import markdown_render
+
+    path = tmp_path / "notes.md"
+    path.write_text("Some `code` here\n", encoding="utf-8")
+    window = MainWindow(Settings())
+    qtbot.addWidget(window)
+    tab = window.open_path(path)
+    assert tab is not None
+    assert not window.status.code_color.isHidden()
+    try:
+        window._code_color_actions["red"].trigger()
+        assert window.settings.appearance.inline_code_color == "red"
+        assert Settings.load().appearance.inline_code_color == "red"
+        assert window._code_color_actions["red"].isChecked()
+        window.set_view_mode(tab, "preview")
+        preview = window.page_of(tab).preview
+        assert isinstance(preview, MarkdownPreview)
+        document = preview.browser.document()
+        assert document is not None
+        color = MARK_COLORS["red"][0 if window.theme.is_dark else 1]
+        assert color in document.defaultStyleSheet()
+        window.set_inline_code_color("")
+        assert window._code_color_actions[""].isChecked()
+    finally:
+        markdown_render.inline_code_color = ""
+    other = window.new_document()
+    window.status.show_tab(other)
+    assert window.status.code_color.isHidden()

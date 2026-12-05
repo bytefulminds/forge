@@ -468,6 +468,19 @@ document.addEventListener('click', event => {
   }
 });
 
+// An image on the clipboard (a screenshot): Forge saves it next to the document
+// and puts a link to it where the caret is (or at the end).
+document.addEventListener('paste', event => {
+  if (!bridge || !event.clipboardData) return;
+  const types = Array.from(event.clipboardData.items || []).map(item => item.type);
+  if (!types.some(type => type.startsWith('image/')) || types.includes('text/plain')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const [line, column] = active ? here() : [-1, 0];
+  active = null;
+  bridge.pasteImage(line, column);
+}, true);
+
 window.forgeLines = function (newLines) { lines = newLines; };
 window.forgeActivate = function (line, column) { if (line >= 0) activate(line, column); };
 window.forgeEditing = function () { return active !== null; };

@@ -62,6 +62,9 @@ class AppearanceSettings:
     theme: str = "dark"
     # Empty means "follow the system locale".
     language: str = ""
+    # Color of `inline code` in the Markdown preview: empty is the theme's
+    # color, otherwise blue, green, yellow, red, purple, orange or gray.
+    inline_code_color: str = ""
 
 
 @dataclass

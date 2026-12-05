@@ -38,6 +38,8 @@ SCROLL_LEAD_MS = 250
 class DocumentPage(QWidget):
     # A file the preview wants opened in Forge (a Path).
     open_requested = pyqtSignal(object)
+    # An image pasted in the preview, at source line and column (-1: the end).
+    image_paste_requested = pyqtSignal(int, int)
 
     def __init__(
         self,
@@ -153,6 +155,7 @@ class DocumentPage(QWidget):
             self.preview.scrolled.connect(self._preview_scrolled)
             self.preview.lines_edited.connect(self.apply_lines)
             self.preview.refresh_requested.connect(self.refresh)
+            self.preview.image_paste_requested.connect(self.image_paste_requested)
             self.preview.task_toggled.connect(self.toggle_task)
             self.preview.text_edited.connect(self.apply_text)
             self.preview.undo_requested.connect(self._undo)
@@ -217,6 +220,34 @@ class DocumentPage(QWidget):
         if self._typing:
             self._typing = False
             self.editor.endUndoAction()
+
+    def insert_at(self, line: int, column: int, text: str) -> tuple[int, int]:
+        """``text`` (one line) into the source at line and column, or as a new
+        paragraph at the end (line -1). Where the caret goes after it."""
+        lines = str(self.editor.text()).replace("\r\n", "\n").split("\n")
+        if 0 <= line < len(lines):
+            current = lines[line]
+            column = min(column, len(current))
+            self.apply_lines(line, line + 1, current[:column] + text + current[column:], False)
+            return line, column + len(text)
+        count = len(lines)
+        if lines and lines[-1].strip() == "":
+            count -= 1  # reuse the empty last line
+            self.apply_lines(
+                count, count + 1, ("\n" if count and lines[count - 1].strip() else "") + text, False
+            )
+        else:
+            self.apply_lines(count, count, "\n" + text, False)
+            count += 1
+        end = len(str(self.editor.text()).replace("\r\n", "\n").split("\n")) - 1
+        return end, len(text)
+
+    def edit_after_render(self, line: int, column: int) -> None:
+        """Render the preview again, typing on at line and column."""
+        activate = getattr(self.preview, "activate_after_render", None)
+        if callable(activate):
+            activate(line, column)
+        self.refresh()
 
     def apply_text(self, text: str) -> None:
         """The preview changed the document (the mind map): one undo step."""

@@ -172,3 +172,36 @@ def test_typing_in_the_preview(
     # Ticking a box changes the document without editing.
     preview.task_toggled.emit(6)
     assert "- [x] milk" in tab.text()
+
+    # A screenshot pasted while typing: saved next to the document, linked at the caret.
+    from PyQt6.QtGui import QColor, QGuiApplication, QImage
+
+    image = QImage(24, 12, QImage.Format.Format_RGB32)
+    image.fill(QColor("tomato"))
+    clipboard = QGuiApplication.clipboard()
+    assert clipboard is not None
+    clipboard.setImage(image)
+    _run(
+        qtbot,
+        page,
+        """(() => { const h = document.querySelector('h1'); const r = h.getBoundingClientRect();
+        h.dispatchEvent(new MouseEvent('click', {bubbles: true,
+          clientX: r.left + 2, clientY: r.top + r.height / 2})); return 1; })()""",
+    )
+    _run(
+        qtbot,
+        page,
+        """(() => { const raw = document.querySelector('.forge-raw');
+        const s = window.getSelection(); s.selectAllChildren(raw); s.collapseToEnd();
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array([1])], 'shot.png', {type: 'image/png'}));
+        raw.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true}));
+        return 1; })()""",
+    )
+    qtbot.waitUntil(lambda: "# Title![Screenshot](images/notes-" in tab.text(), timeout=5_000)
+    assert any((tmp_path / "images").iterdir())
+    # ... and the heading is being typed in again, after the link.
+    qtbot.waitUntil(
+        lambda: _run(qtbot, page, "document.querySelector('.forge-raw') !== null") is True,
+        timeout=5_000,
+    )

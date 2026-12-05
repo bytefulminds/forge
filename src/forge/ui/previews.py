@@ -45,6 +45,8 @@ class Preview(QStackedWidget):
     lines_edited = pyqtSignal(int, int, str, bool)
     # The preview needs to be rendered again now (after leaving a block).
     refresh_requested = pyqtSignal()
+    # An image on the clipboard, pasted at source line and column (-1: the end).
+    image_paste_requested = pyqtSignal(int, int)
     # Markdown: the task box on this source line was ticked or cleared.
     task_toggled = pyqtSignal(int)
     # Previews that edit the document (the mind map): the new document text.

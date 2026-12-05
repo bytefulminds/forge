@@ -272,6 +272,10 @@ QFrame#mapKeys {{
 QFrame#mapKeys QLabel {{ background: transparent; font-size: 11px; }}
 QLabel#mapKeysTitle {{ color: {c.text_muted}; font-weight: 600; }}
 QToolButton#mapKeysToggle {{ border: none; background: transparent; padding: 0; }}
+QToolButton#mapKeysMinimize {{
+    border: none; background: transparent; padding: 0; border-radius: 4px;
+}}
+QToolButton#mapKeysMinimize:hover {{ background: {c.hover_bg}; }}
 QLineEdit#monoField {{ font-family: "JetBrains Mono"; font-size: 13px; padding: 5px 8px; }}
 QLineEdit#monoField[invalid="true"] {{ border-color: {c.error}; }}
 QLabel#paneTitle {{ color: {c.text_muted}; font-size: 12px; font-weight: 600; }}

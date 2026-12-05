@@ -375,8 +375,8 @@ class MapView(QGraphicsView):
             self.zoom_by(1 / 1.2)
         elif key == Qt.Key.Key_Tab and single:
             scene.edit_card(scene.add_child(single))
-        elif key == Qt.Key.Key_Space and not event.isAutoRepeat():
-            self._space = True
+        elif key == Qt.Key.Key_Space:
+            self._space = True  # held down (also its repeats): drag to move around
         elif (
             Qt.Key.Key_0 <= key <= Qt.Key.Key_7
             and (cards or lines or scene.colorable_boards())
@@ -401,7 +401,7 @@ class MapView(QGraphicsView):
             self.zoom_by(1 / 1.2)
         elif key == Qt.Key.Key_Escape:
             scene.clearSelection()
-        elif text and text.isprintable() and not text.isdigit() and not command:
+        elif text and text.isprintable() and text.strip() and not text.isdigit() and not command:
             # Typing on a selected card adds to it; with nothing selected, a new card.
             if single is not None:
                 scene.edit_card(single, text)
@@ -626,6 +626,7 @@ class MapView(QGraphicsView):
             action.setCheckable(True)
             action.setChecked(checked)
             action.toggled.connect(apply)
+        menu.addAction(tr("Reverse the direction"), scene.reverse_lines)
         menu.addAction(tr("Reset where the line meets the cards"), scene.reset_anchors)
         menu.addSeparator()
         menu.addAction(tr("Remove Connection"), scene.delete_selected)

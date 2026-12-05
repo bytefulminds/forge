@@ -24,6 +24,7 @@ from mdit_py_plugins.front_matter import front_matter_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
 from forge.themes.theme import Theme
+from forge.themes.tokens import MARK_COLORS
 
 MERMAID = "mermaid"
 # Links behind the copy buttons on code blocks: forge-copy:<index>, counted
@@ -31,10 +32,25 @@ MERMAID = "mermaid"
 COPY_SCHEME = "forge-copy"
 
 
+def _highlight(code: str, language: str, _attrs: str) -> str:
+    from forge.ui.code_highlight import highlight
+
+    return highlight(code, language)
+
+
 @cache
 def _parser(rich: bool) -> MarkdownIt:
     md = (
-        MarkdownIt("commonmark", {"html": False, "linkify": False, "typographer": False})
+        MarkdownIt(
+            "commonmark",
+            {
+                "html": False,
+                "linkify": False,
+                "typographer": False,
+                # Code blocks colored like the editor colors them (browser preview).
+                "highlight": _highlight if rich else None,
+            },
+        )
         .enable(["table", "strikethrough"])
         .use(front_matter_plugin)
         .use(footnote_plugin)
@@ -158,6 +174,19 @@ def basic_html(text: str, mermaid_hint: str, copy_label: str = "Copy") -> str:
     return body
 
 
+# The color of `inline code` in the Markdown previews: "" is the theme's string
+# color, otherwise a name from MARK_COLORS. Code blocks keep their highlighting.
+inline_code_color = ""
+
+
+def inline_code(theme: Theme, color: str | None = None) -> str:
+    """The CSS color for inline code, for the chosen color or the current setting."""
+    name = inline_code_color if color is None else color
+    if name in MARK_COLORS:
+        return MARK_COLORS[name][0 if theme.is_dark else 1]
+    return theme.syntax.string
+
+
 def basic_css(theme: Theme, code_font: str) -> str:
     c = theme
     return f"""
@@ -166,7 +195,7 @@ def basic_css(theme: Theme, code_font: str) -> str:
     h1, h2, h3, h4, h5, h6 {{ color: {c.text}; margin-top: 18px; margin-bottom: 8px; }}
     h1 {{ font-size: 26px; }} h2 {{ font-size: 21px; }} h3 {{ font-size: 17px; }}
     p, li {{ line-height: 140%; }}
-    code {{ font-family: "{code_font}"; color: {c.syntax.string};
+    code {{ font-family: "{code_font}"; color: {inline_code(c)};
             background-color: {c.elevated_bg}; }}
     pre {{ font-family: "{code_font}"; background-color: {c.elevated_bg};
            margin-top: 8px; margin-bottom: 8px; padding: 10px; }}
@@ -200,11 +229,20 @@ def rich_css(theme: Theme, code_font: str, ui_font: str) -> str:
     h3 {{ font-size: 1.25em; }}
     #content > :first-child {{ margin-top: 0; }}
     code, pre {{ font-family: "{code_font}", ui-monospace, monospace; font-size: 0.88em; }}
-    :not(pre) > code {{ background: {c.elevated_bg}; color: {c.syntax.string};
+    :not(pre) > code {{ background: {c.elevated_bg}; color: {inline_code(c)};
                         padding: 0.15em 0.35em; border-radius: 5px; }}
     pre {{ background: {c.elevated_bg}; padding: 12px 14px; border-radius: 8px;
            overflow-x: auto; border: 1px solid {c.border}; }}
     .code-block {{ position: relative; }}
+    pre .sx-comment {{ color: {c.syntax.comment}; font-style: italic; }}
+    pre .sx-keyword {{ color: {c.syntax.keyword}; font-weight: 600; }}
+    pre .sx-string {{ color: {c.syntax.string}; }}
+    pre .sx-number {{ color: {c.syntax.number}; }}
+    pre .sx-operator {{ color: {c.syntax.operator}; }}
+    pre .sx-tag {{ color: {c.syntax.tag}; }}
+    pre .sx-attribute {{ color: {c.syntax.attribute}; }}
+    pre .sx-preprocessor {{ color: {c.syntax.preprocessor}; }}
+    pre .sx-error {{ color: {c.syntax.error}; }}
     .code-block a.copy {{ position: absolute; top: 8px; right: 8px; font-size: 12px;
         padding: 2px 9px; border-radius: 5px; color: {c.text_muted};
         background: {c.editor_bg}; border: 1px solid {c.border}; opacity: 0;

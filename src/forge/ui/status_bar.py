@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import QFrame, QMenu, QStatusBar, QToolButton, QWidget
 
 from forge.core.csvtext import split_line, unquote
@@ -28,6 +29,22 @@ def _segment(menu: QMenu, tooltip: str) -> QToolButton:
     return button
 
 
+def dot_icon(color: QColor, ratio: float = 2.0) -> QIcon:
+    """A small filled circle in ``color``, for the inline code color."""
+    size = round(10 * ratio)
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    inset = 1.0 * ratio
+    painter.drawEllipse(QRectF(inset, inset, size - 2 * inset, size - 2 * inset))
+    painter.end()
+    pixmap.setDevicePixelRatio(ratio)
+    return QIcon(pixmap)
+
+
 def delimiter_name(delimiter: str) -> str:
     return {
         ",": tr("Comma"),
@@ -44,6 +61,7 @@ class ForgeStatusBar(QStatusBar):
         eol_menu: QMenu,
         encoding_menu: QMenu,
         parent: QWidget | None = None,
+        code_color_menu: QMenu | None = None,
     ) -> None:
         super().__init__(parent)
         self.setSizeGripEnabled(False)
@@ -69,6 +87,12 @@ class ForgeStatusBar(QStatusBar):
         self.delimiter.setToolTip(tr("Delimiter used to read this file"))
         self._delimiter_separator = _separator()
 
+        # Markdown only: the color of `inline code` in the preview.
+        self.code_color = _segment(code_color_menu or QMenu(self), tr("Inline code color"))
+        self.code_color.setText(tr("Code"))
+        self.code_color.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self._code_color_separator = _separator()
+
         # Shown only when the document has a syntax error; click to jump to it.
         self.problem = QToolButton()
         self.problem.setObjectName("statusProblem")
@@ -78,6 +102,8 @@ class ForgeStatusBar(QStatusBar):
         self.addWidget(self.position)
         self.addWidget(self.column)
         self.addWidget(self.problem)
+        self.addPermanentWidget(self.code_color)
+        self.addPermanentWidget(self._code_color_separator)
         self.addPermanentWidget(self.delimiter)
         self.addPermanentWidget(self._delimiter_separator)
         self.addPermanentWidget(self.language)
@@ -91,6 +117,9 @@ class ForgeStatusBar(QStatusBar):
         is_csv = tab is not None and tab.language.id == "csv"
         self.delimiter.setVisible(is_csv)
         self._delimiter_separator.setVisible(is_csv)
+        is_markdown = tab is not None and tab.language.id == "markdown"
+        self.code_color.setVisible(is_markdown)
+        self._code_color_separator.setVisible(is_markdown)
         if tab is not None and is_csv:
             self.delimiter.setText(delimiter_name(tab.csv_delimiter))
         if tab is None:
@@ -105,6 +134,9 @@ class ForgeStatusBar(QStatusBar):
         self.language.setText(tr("Normal text") if language is PLAIN_TEXT else language.name)
         self.eol.setText(tab.doc.eol.label)
         self.encoding.setText(tab.doc.encoding.label)
+
+    def set_code_color(self, color: QColor) -> None:
+        self.code_color.setIcon(dot_icon(color))
 
     def show_problem(self, tab: DocumentTab | None) -> None:
         diagnostic = tab.diagnostic if tab is not None else None

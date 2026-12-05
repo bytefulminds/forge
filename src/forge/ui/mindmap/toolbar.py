@@ -106,6 +106,25 @@ def flow_icon(theme: Theme, ratio: float = 2.0) -> QIcon:
     return _done(pixmap, painter, ratio)
 
 
+def reverse_icon(theme: Theme, ratio: float = 2.0) -> QIcon:
+    """Two arrows pointing opposite ways: swap the ends of a line."""
+    pixmap, painter, size = _canvas(ratio)
+    pen = QPen(QColor(theme.text_muted), 1.6 * ratio)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    for y, start, end in ((0.34, 0.18, 0.82), (0.66, 0.82, 0.18)):
+        painter.drawLine(QPointF(size * start, size * y), QPointF(size * end, size * y))
+        tip = 0.14 if end > start else -0.14
+        painter.drawLine(
+            QPointF(size * end, size * y), QPointF(size * (end - tip), size * (y - 0.12))
+        )
+        painter.drawLine(
+            QPointF(size * end, size * y), QPointF(size * (end - tip), size * (y + 0.12))
+        )
+    return _done(pixmap, painter, ratio)
+
+
 def align_icon(theme: Theme, align: str, ratio: float = 2.0) -> QIcon:
     pixmap, painter, size = _canvas(ratio)
     pen = QPen(QColor(theme.text_muted), 1.6 * ratio)
@@ -196,6 +215,8 @@ class MapToolbar(QFrame):
         self.flow.toggled.connect(lambda on: scene().set_flow(on))
         self.arrow = self._button(self.line_tools, tr("Arrow at the end"), checkable=True)
         self.arrow.toggled.connect(lambda on: scene().set_arrow(on))
+        self.reverse = self._button(self.line_tools, tr("Reverse the direction"))
+        self.reverse.clicked.connect(lambda: scene().reverse_lines())
         self.reset = self._button(self.line_tools, tr("Reset where the line meets the cards"))
         self.reset.clicked.connect(lambda: scene().reset_anchors())
         self._effect = QGraphicsOpacityEffect(self)
@@ -255,6 +276,7 @@ class MapToolbar(QFrame):
         for button, name in icons:
             button.setIcon(themed_icon(name, theme.text_muted, theme.text, theme.text_disabled))
         self.flow.setIcon(flow_icon(theme))
+        self.reverse.setIcon(reverse_icon(theme))
 
     def _editor(self) -> CardEditor | None:
         card = self.view.map_scene().editing_card()
