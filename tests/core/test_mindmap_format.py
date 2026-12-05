@@ -120,3 +120,35 @@ def test_line_alignment_and_size_steps() -> None:
     assert (early.cards[1].aligns, early.cards[1].size) == ("lcr", mm.SIZE_STEPS[1])
     text = mm.dump(early)
     assert '"aligns": "cll", "size": 3' in text and mm.parse(text) == early
+
+
+def test_boards_round_trip_and_forgive() -> None:
+    board = mm.Board("b1", -40, 20, [mm.Lane("Test", 300), mm.Lane("", 260)], [], 400)
+    grid = mm.Board("b2", 0, 600, [mm.Lane("Now")], [mm.Lane("Must", 150)])
+    mind_map = mm.MindMap([mm.Card("c1")], [], [board, grid])
+    text = mm.dump(mind_map)
+    assert '"boards": [' in text and '"forgemap": 2' in text
+    assert mm.parse(text) == mind_map
+    assert '"boards"' not in mm.dump(mm.MindMap([mm.Card("c1")]))
+    odd = mm.parse(
+        '{"boards": [{"id": "b", "columns": [{"title": "A", "w": 5}]},'
+        ' {"id": "b", "columns": [{"title": "twice"}]}, {"id": "x", "columns": []}]}'
+    )
+    assert len(odd.boards) == 1 and odd.boards[0].columns[0].size == mm.LANE_MIN
+    assert mm.MindMap(boards=[board]).new_board_id() == "b2"
+
+
+def test_a_board_with_rows_only() -> None:
+    board = mm.Board("b1", 0, 0, [], [mm.Lane("Must", 150), mm.Lane("Could", 150)], width=900)
+    text = mm.dump(mm.MindMap(boards=[board]))
+    assert '"w": 900' in text and '"columns"' not in text
+    assert mm.parse(text).boards == [board]
+
+
+def test_lane_colors_round_trip() -> None:
+    board = mm.Board("b1", 0, 0, [mm.Lane("Done", 200, "green")], [mm.Lane("Must", 150, "red")])
+    text = mm.dump(mm.MindMap(boards=[board]))
+    assert '{"title": "Done", "w": 200, "color": "green"}' in text
+    assert mm.parse(text).boards == [board]
+    odd = mm.parse('{"boards": [{"id": "b", "columns": [{"title": "A", "color": "pink"}]}]}')
+    assert odd.boards[0].columns[0].color == ""

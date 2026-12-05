@@ -18,6 +18,7 @@ from forge.core.mindmap import Anchor
 from forge.i18n.translator import tr
 from forge.themes.theme import Theme
 from forge.ui.mindmap import geometry
+from forge.ui.mindmap.board import BoardItem
 from forge.ui.mindmap.items import FLOW_LENGTH, CardItem, LineItem, LinkPreview, Marker
 
 THUMB_WIDTH = 220
@@ -55,6 +56,7 @@ class MapScene(QGraphicsScene):
         # Where images pasted into the map wait until it is saved (core.map_images).
         self.store: Path | None = None
         self.cards: dict[str, CardItem] = {}
+        self.boards: dict[str, BoardItem] = {}
         self.linking: CardItem | None = None
         self._link_anchor: Anchor | None = None
         self._preview: LinkPreview | None = None
@@ -74,16 +76,22 @@ class MapScene(QGraphicsScene):
         if editing is not None:
             editing.abandon_edit()
             self.editing_changed.emit(False)
+        naming = self.naming_board()
+        if naming is not None:
+            naming.finish_naming(commit=False)
         self.linking = None
         self._preview = None
         self._target = None
         self.removeItem(self.rail)
         self.cards.clear()  # before clear(): it reports the selection as changed
+        self.boards.clear()
         self.clear()
         self.rail = Marker(self.theme)
         self.addItem(self.rail)
         self.map = mind_map
         self.path = path
+        for board in mind_map.boards:
+            self._add_board_item(board)
         for card in mind_map.cards:
             self._add_card_item(card)
         for line in mind_map.lines:
@@ -127,6 +135,37 @@ class MapScene(QGraphicsScene):
         self.addItem(item)
         self.cards[card.id] = item
         return item
+
+    def _add_board_item(self, board: mm.Board) -> BoardItem:
+        item = BoardItem(board, self)
+        self.addItem(item)
+        self.boards[board.id] = item
+        return item
+
+    def add_board(self, at: QPointF, rows: bool = False) -> BoardItem:
+        """Two columns (or two rows) to start with, the first ready for its name."""
+        board = mm.Board(self.map.new_board_id(), at.x(), at.y())
+        if rows:
+            board.rows = [mm.Lane("", 180.0), mm.Lane("", 180.0)]
+        else:
+            board.columns = [mm.Lane("", 260.0), mm.Lane("", 260.0)]
+        self.map.boards.append(board)
+        item = self._add_board_item(board)
+        self.clearSelection()
+        item.setSelected(True)
+        self.commit()
+        item.name("row" if rows else "column", 0)
+        return item
+
+    def selected_boards(self) -> list[BoardItem]:
+        return [item for item in self.boards.values() if item.isSelected()]
+
+    def colorable_boards(self) -> list[BoardItem]:
+        """Selected boards with a picked name, whose lane a color would tint."""
+        return [b for b in self.selected_boards() if b.current_lane() is not None]
+
+    def naming_board(self) -> BoardItem | None:
+        return next((b for b in self.boards.values() if b.editor is not None), None)
 
     def _add_line_item(self, line: mm.Line) -> LineItem | None:
         source, target = self.cards.get(line.source), self.cards.get(line.target)
@@ -329,6 +368,8 @@ class MapScene(QGraphicsScene):
             self.last_color = color
         for line in self.selected_lines():
             line.line.color = "" if color == "default" else color
+        for board in self.selected_boards():
+            board.set_color(color)
         for line in self.line_items():
             line.update()
         self.commit()
@@ -405,6 +446,12 @@ class MapScene(QGraphicsScene):
                 self._remove_card(item)
             elif isinstance(item, LineItem) and item.scene() is self:
                 self._remove_line(item)
+            elif isinstance(item, BoardItem) and item.scene() is self:
+                item.finish_naming(commit=False)
+                if item.board in self.map.boards:
+                    self.map.boards.remove(item.board)
+                self.boards.pop(item.board.id, None)
+                self.removeItem(item)
         self.commit()
 
     def _remove_card(self, item: CardItem) -> None:

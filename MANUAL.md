@@ -158,6 +158,7 @@ Forge has three themes, under Settings > Theme:
 | Action | Shortcut |
 |---|---|
 | New | `Ctrl+N` |
+| New Mind Map | `Ctrl+M` |
 | Open | `Ctrl+O` |
 | Save | `Ctrl+S` |
 | Save As | `Ctrl+Alt+S` (macOS `Cmd+Shift+S`) |
@@ -722,7 +723,7 @@ or starts Forge when it is not running. The same command works on every system.
 
 A mind map is a free canvas of cards: drop ideas anywhere, connect what belongs together,
 close the file and carry on later. Nothing is laid out for you, unlike a flowchart.
-File > New Mind Map starts one; save it as a `.forgemap` file. Opening a `.forgemap` file
+File > New Mind Map (`Ctrl+M`, `Cmd+M` on macOS) starts one; save it as a `.forgemap` file. Opening a `.forgemap` file
 shows the map.
 
 **Cards.** The first line of a card is its title, in bold; the lines below are its
@@ -777,6 +778,23 @@ line (dashes that run from the start to the end, to show a direction) and *Reset
 the line meets the cards*. The same choices are in the right-click menu. Without a color of its own, a line
 takes the color of a colored card it connects.
 
+**Boards.** Right-click empty canvas and choose *Add Board* for named columns behind your
+cards, like lanes on a whiteboard ("Test fase 1", "Acceptance", "RC process"). A board
+starts with two columns and the first name ready to type; `Tab` goes to the next name, and
+past the last one it adds one. The `+` at the top right adds a column, the `+` below the
+board adds a row (their names are on the left). *Add Board with Rows* starts with rows
+only, and the board's right-click menu, under *Layout*, switches between columns, rows,
+or both; switching between columns and rows keeps the names. To give a column or row a
+color, click its name and press `0` to `7` (or use the toolbar or the right-click menu):
+its name cell gets a tint and a colored bar, while the area for your cards stays
+neutral. Double-click
+a name to rename it, drag a divider to make a column wider or a row taller, drag the
+bottom edge to make the board taller, and drag the header to move the board. A map can
+have several boards. Boards stay in the background: cards are never part of one, a
+selection box only picks cards and lines, and double-clicking inside a column adds a card
+as anywhere else. Removing a board (select it by its header, then `Delete`, or the
+right-click menu) leaves the cards where they are.
+
 **More.**
 
 - Drag a card to move it; drag on empty canvas to select several. `Alt`-drag copies
@@ -830,6 +848,7 @@ Forge stays responsive with big files:
 | Action | Linux and Windows | macOS |
 |---|---|---|
 | New, Open, Save | `Ctrl+N`, `Ctrl+O`, `Ctrl+S` | `Cmd+N`, `Cmd+O`, `Cmd+S` |
+| New Mind Map | `Ctrl+M` | `Cmd+M` |
 | Save As | `Ctrl+Alt+S` | `Cmd+Shift+S` |
 | Save All | `Ctrl+Shift+S` | `Cmd+Option+S` |
 | Close, Close All | `Ctrl+W`, `Ctrl+Shift+W` | `Cmd+W`, `Cmd+Shift+W` |

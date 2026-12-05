@@ -1706,7 +1706,7 @@ class MainWindow(QMainWindow):
         file_menu = bar.addMenu(tr("&File"))
         assert file_menu is not None
         self._action(file_menu, tr("&New"), self.new_document, sk.New)
-        self._action(file_menu, tr("New &Mind Map"), self.new_mind_map)
+        self._action(file_menu, tr("New &Mind Map"), self.new_mind_map, "Ctrl+M")
         self._action(file_menu, tr("&Open..."), self.open_dialog, sk.Open)
         file_menu.addSeparator()
         self._action(file_menu, tr("&Save"), self.save, sk.Save)

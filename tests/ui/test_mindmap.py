@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QGuiApplication, QImage
+from PyQt6.QtGui import QAction, QColor, QGuiApplication, QImage
 from pytestqt.qtbot import QtBot
 
 from forge.core import mindmap as mm
@@ -484,3 +484,118 @@ def test_a_tab_typed_into_a_card_makes_a_connected_card(qtbot: QtBot, tmp_path: 
     qtbot.waitUntil(lambda: len(scene.cards) == 3)
     assert parsed(tab).card("c1").text == "Root"  # type: ignore[union-attr]
     assert scene.editing_card() is not root
+
+
+def test_boards_behind_the_cards(qtbot: QtBot, tmp_path: Path) -> None:
+    from forge.ui.mindmap.board import HEADER
+
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene, canvas = preview.map_scene, preview.canvas
+    canvas.setFocus()
+    board = scene.add_board(QPointF(-200, -200))
+    assert board.editor is not None and board.editor.kind == "column"  # name it right away
+    qtbot.keyClicks(canvas, "Test fase 1")
+    qtbot.keyClick(canvas, Qt.Key.Key_Tab)
+    qtbot.keyClicks(canvas, "Acceptance")
+    qtbot.keyClick(canvas, Qt.Key.Key_Tab)  # past the last column: a new one
+    qtbot.keyClicks(canvas, "RC process")
+    qtbot.keyClick(canvas, Qt.Key.Key_Return)
+    saved = parsed(tab).boards[0]
+    assert [c.title for c in saved.columns] == ["Test fase 1", "Acceptance", "RC process"]
+    assert saved.rows == []
+
+    # Rows are optional: the first one takes the open body's height.
+    board.add_row()
+    qtbot.keyClicks(canvas, "Must")
+    qtbot.keyClick(canvas, Qt.Key.Key_Return)
+    assert [(r.title, r.size) for r in parsed(tab).boards[0].rows] == [("Must", 360.0)]
+
+    # Dividers resize; the inside of a column is the map's, not the board's.
+    viewport = canvas.viewport()
+    assert viewport is not None
+    edge = board.mapToScene(QPointF(board._column_edges()[0], HEADER + 100))
+    start = canvas.mapFromScene(edge)
+    end = start + QPointF(80, 0).toPoint()
+    qtbot.mousePress(viewport, Qt.MouseButton.LeftButton, pos=start)
+    qtbot.mouseMove(viewport, end)
+    qtbot.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=end)
+    width = parsed(tab).boards[0].columns[0].size
+    assert width > 300
+    inside = board.mapToScene(QPointF(board.left() + 60, HEADER + 200))
+    assert canvas.itemAt(canvas.mapFromScene(inside)) is None  # double-click there adds a card
+
+    # A selection box over the board picks the cards, not the board.
+    from PyQt6.QtGui import QPainterPath
+
+    scene.clearSelection()
+    area = QPainterPath()
+    area.addRect(QRectF(-1000, -1000, 3000, 3000))
+    canvas._band = True  # as while dragging a selection box from empty canvas
+    scene.setSelectionArea(area)
+    canvas._band = False
+    assert scene.selected_cards() and not scene.selected_boards()
+
+    # Removing the board leaves the cards; undo brings it back.
+    scene.clearSelection()
+    board.setSelected(True)
+    scene.delete_selected()
+    assert parsed(tab).boards == [] and len(parsed(tab).cards) == 2
+    canvas.undo_requested.emit(False)
+    assert len(parsed(tab).boards) == 1 and len(scene.boards) == 1
+
+
+def test_ctrl_m_makes_a_new_mind_map(qtbot: QtBot) -> None:
+    window = MainWindow(Settings())
+    qtbot.addWidget(window)
+    action = next(a for a in window.findChildren(QAction) if a.shortcut().toString() == "Ctrl+M")
+    action.trigger()
+    current = window.current_tab()
+    assert current is not None and current.language.id == "forgemap"
+
+
+def test_boards_with_rows_only_and_switching(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene, canvas = preview.map_scene, preview.canvas
+    canvas.setFocus()
+    board = scene.add_board(QPointF(-200, -200), rows=True)
+    assert board.editor is not None and board.editor.kind == "row"
+    qtbot.keyClicks(canvas, "Must")
+    qtbot.keyClick(canvas, Qt.Key.Key_Tab)
+    qtbot.keyClicks(canvas, "Should")
+    qtbot.keyClick(canvas, Qt.Key.Key_Tab)  # past the last row: a new one
+    qtbot.keyClicks(canvas, "Could")
+    qtbot.keyClick(canvas, Qt.Key.Key_Return)
+    saved = parsed(tab).boards[0]
+    assert saved.columns == [] and [r.title for r in saved.rows] == ["Must", "Should", "Could"]
+    assert board.layout() == "rows"
+    board.set_layout("columns")  # the rows become the columns, names and all
+    saved = parsed(tab).boards[0]
+    assert [c.title for c in saved.columns] == ["Must", "Should", "Could"] and saved.rows == []
+    board.set_layout("grid")
+    assert board.layout() == "grid" and len(parsed(tab).boards[0].rows) == 2
+    board.set_layout("rows")
+    assert board.layout() == "rows" and parsed(tab).boards[0].columns == []
+    board.remove_lane("row", 0)
+    board.remove_lane("row", 0)  # the last row stays: a board is never empty
+    assert len(parsed(tab).boards[0].rows) == 1
+
+
+def test_a_color_per_row_or_column(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene, canvas = preview.map_scene, preview.canvas
+    canvas.setFocus()
+    board = scene.add_board(QPointF(-200, -400), rows=True)
+    qtbot.keyClick(canvas, Qt.Key.Key_Return)
+    scene.clearSelection()
+    viewport = canvas.viewport()
+    assert viewport is not None
+    second = board.cell("row", 1)
+    assert second is not None
+    at = canvas.mapFromScene(board.mapToScene(second.center()))
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=at)  # pick the second row
+    assert board.isSelected() and board.current == ("row", 1)
+    qtbot.keyClick(canvas, Qt.Key.Key_4)  # red
+    rows = parsed(tab).boards[0].rows
+    assert [r.color for r in rows] == ["", "red"]
+    qtbot.keyClick(canvas, Qt.Key.Key_0)  # no color again
+    assert parsed(tab).boards[0].rows[1].color == ""

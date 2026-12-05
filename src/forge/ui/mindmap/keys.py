@@ -33,8 +33,18 @@ def key_name(text: str) -> str:
     return text
 
 
-def rows_for(editing: bool, cards: int, lines: int) -> list[tuple[str, str]]:
+def rows_for(editing: bool, cards: int, lines: int, boards: int = 0) -> list[tuple[str, str]]:
     """(keys, what they do) for the current state of the map."""
+    if boards and not editing and not cards and not lines:
+        return [
+            (tr("Drag the names"), tr("Move the board")),
+            (tr("Double-click a name"), tr("Rename")),
+            ("Tab", tr("Next name (adds one at the end)")),
+            (tr("Drag a divider"), tr("Resize")),
+            ("0-7", tr("Color of the name you clicked")),
+            ("+", tr("Add a column or a row")),
+            ("Delete", tr("Remove the board (cards stay)")),
+        ]
     if editing:
         return [
             ("Enter", tr("New line (in a checklist: next row)")),
@@ -71,6 +81,15 @@ def rows_for(editing: bool, cards: int, lines: int) -> list[tuple[str, str]]:
         (tr("Space+drag"), tr("Move around")),
         (tr("Ctrl+scroll, pinch"), tr("Zoom")),
         ("Ctrl+0", tr("Fit to window")),
+        (tr("Right-click"), tr("Add a board with columns")),
+    ]
+
+
+def naming_rows() -> list[tuple[str, str]]:
+    return [
+        ("Enter, Esc", tr("Done")),
+        ("Tab", tr("Next name (adds one at the end)")),
+        ("Shift+Tab", tr("Previous name")),
     ]
 
 
@@ -128,10 +147,12 @@ class KeyPanel(QFrame):
         if theme is None:
             return
         scene = self.view.map_scene()
+        naming = scene.naming_board() is not None
         state = (
-            scene.editing_card() is not None,
+            scene.editing_card() is not None or naming,
             len(scene.selected_cards()),
             len(scene.selected_lines()),
+            len(scene.selected_boards()),
         )
         self.table.setVisible(not KeyPanel.folded)
         self.title.setVisible(not KeyPanel.folded)
@@ -140,7 +161,7 @@ class KeyPanel(QFrame):
             f'<tr><td style="color:{theme.text}; padding-right:12px; white-space:nowrap">'
             f"{escape(key_name(keys))}</td>"
             f'<td style="color:{theme.text_muted}">{escape(what)}</td></tr>'
-            for keys, what in rows_for(*state)
+            for keys, what in (naming_rows() if naming else rows_for(*state))
         )
         self.table.setText(f'<table cellspacing="0" cellpadding="1">{rows}</table>')
         self.adjustSize()

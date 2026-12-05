@@ -33,6 +33,7 @@ from forge.core import map_images
 from forge.core import mindmap as mm
 from forge.i18n.translator import tr
 from forge.ui import image_paste
+from forge.ui.mindmap.board import BoardItem, LaneEditor
 from forge.ui.mindmap.items import CardEditor, CardItem, LineItem, body_font
 from forge.ui.mindmap.keys import KeyPanel
 from forge.ui.mindmap.scene import MapScene
@@ -89,6 +90,7 @@ class MapView(QGraphicsView):
         self.setFrameShape(QGraphicsView.Shape.NoFrame)
         self.setAcceptDrops(True)
         self._pan_from: QPoint | None = None
+        self._band = False  # a selection box is being drawn
         self._pressed = False
         # Until the user zooms, pans or clicks, the whole map stays in view.
         self.interacted = False
@@ -111,7 +113,8 @@ class MapView(QGraphicsView):
         return scene
 
     def editing(self) -> bool:
-        return isinstance(self.map_scene().focusItem(), CardEditor)
+        """Typing in a card, or naming a board's column or row."""
+        return isinstance(self.map_scene().focusItem(), CardEditor | LaneEditor)
 
     def dragging(self) -> bool:
         return self._pressed or self._pan_from is not None
@@ -119,6 +122,10 @@ class MapView(QGraphicsView):
     def _selection_changed(self) -> None:
         if sip.isdeleted(self):
             return
+        if self._band:
+            # A selection box picks cards and lines, never the boards behind them.
+            for board in self.map_scene().selected_boards():
+                board.setSelected(False)
         self.keys.refresh()
         if self.dragging() or not self.map_scene().selectedItems():
             self.toolbar.dismiss()
@@ -149,7 +156,7 @@ class MapView(QGraphicsView):
 
     def fit(self) -> None:
         scene = self.map_scene()
-        if not scene.cards:
+        if not scene.cards and not scene.boards:
             self.resetTransform()
             self.centerOn(0, 0)
             self._zoomed()
@@ -157,6 +164,8 @@ class MapView(QGraphicsView):
         rect = QRectF()
         for item in scene.cards.values():
             rect = rect.united(item.scene_body())
+        for board in scene.boards.values():
+            rect = rect.united(board.frame().translated(board.pos()))
         rect.adjust(-60, -60, 60, 60)
         self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
         if self.zoom() > 1.0:
@@ -220,6 +229,7 @@ class MapView(QGraphicsView):
             event.accept()
             return
         self._pressed = True
+        self._band = self.itemAt(event.position().toPoint()) is None
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent | None) -> None:
@@ -247,6 +257,7 @@ class MapView(QGraphicsView):
             return
         super().mouseReleaseEvent(event)
         self._pressed = False
+        self._band = False
         self.map_scene().commit()  # a move becomes one undo step
         if self.map_scene().selectedItems():
             self.toolbar.schedule()
@@ -272,6 +283,7 @@ class MapView(QGraphicsView):
             event is not None
             and event.type() == QEvent.Type.ShortcutOverride
             and isinstance(event, QKeyEvent)
+            and not self._is_app_shortcut(event)
             and (
                 self.editing()
                 or any(event.matches(k) for k in _HANDLED_SHORTCUTS)
@@ -281,6 +293,12 @@ class MapView(QGraphicsView):
             event.accept()  # these keys work on the map, not through the menus
             return True
         return super().event(event)
+
+    @staticmethod
+    def _is_app_shortcut(event: QKeyEvent) -> bool:
+        """Keys that keep working while typing in a card (a new mind map)."""
+        command = event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        return bool(command) and event.key() == Qt.Key.Key_M
 
     @staticmethod
     def _is_map_shortcut(event: QKeyEvent) -> bool:
@@ -307,7 +325,7 @@ class MapView(QGraphicsView):
             return
         if self.editing():
             focus = self.map_scene().focusItem()
-            if isinstance(focus, CardEditor) and event.key() in (
+            if isinstance(focus, CardEditor | LaneEditor) and event.key() in (
                 Qt.Key.Key_Tab,
                 Qt.Key.Key_Backtab,
             ):
@@ -359,7 +377,12 @@ class MapView(QGraphicsView):
             scene.edit_card(scene.add_child(single))
         elif key == Qt.Key.Key_Space and not event.isAutoRepeat():
             self._space = True
-        elif Qt.Key.Key_0 <= key <= Qt.Key.Key_7 and (cards or lines) and not command and not alt:
+        elif (
+            Qt.Key.Key_0 <= key <= Qt.Key.Key_7
+            and (cards or lines or scene.colorable_boards())
+            and not command
+            and not alt
+        ):
             scene.set_color(mm.COLORS[key - Qt.Key.Key_0])
         elif key in _ARROWS and (cards or single):
             dx, dy = _ARROWS[Qt.Key(key)]
@@ -494,7 +517,7 @@ class MapView(QGraphicsView):
         self.toolbar.dismiss()
         at = self.mapToScene(event.pos())
         item = self.itemAt(event.pos())
-        while item is not None and not isinstance(item, CardItem | LineItem):
+        while item is not None and not isinstance(item, CardItem | LineItem | BoardItem):
             item = item.parentItem()
         menu = QMenu(self)
         if isinstance(item, CardItem):
@@ -507,8 +530,15 @@ class MapView(QGraphicsView):
                 scene.clearSelection()
                 item.setSelected(True)
             self._line_menu(menu, item)
+        elif isinstance(item, BoardItem):
+            if not item.isSelected():
+                scene.clearSelection()
+                item.setSelected(True)
+            self._board_menu(menu, item, item.mapFromScene(at))
         else:
             menu.addAction(tr("New Card"), lambda: self.add_card(at))
+            menu.addAction(tr("Add Board"), lambda: scene.add_board(at))
+            menu.addAction(tr("Add Board with Rows"), lambda: scene.add_board(at, rows=True))
             menu.addAction(tr("Paste"), self.paste)
             menu.addSeparator()
             menu.addAction(tr("Fit to Window"), self.fit)
@@ -546,6 +576,36 @@ class MapView(QGraphicsView):
         menu.addAction(tr("Duplicate") + "\tCtrl+D", scene.duplicate_selected)
         menu.addAction(tr("Copy"), self.copy)
         menu.addAction(tr("Delete"), scene.delete_selected)
+
+    def _board_menu(self, menu: QMenu, board: BoardItem, at: QPointF) -> None:
+        part, index = board.part_at(at)
+        if part in ("column", "row"):
+            board.current = (part, index)
+            board.update()
+            menu.addAction(tr("Rename"), lambda: board.name(part, index))
+            lane = board.current_lane()
+            self._colors(menu, lane.color or "default" if lane is not None else "")
+            menu.addSeparator()
+        menu.addAction(tr("Add Column"), board.add_column)
+        menu.addAction(tr("Add Row"), board.add_row)
+        layouts = menu.addMenu(tr("Layout"))
+        assert layouts is not None
+        for layout, label in (
+            ("columns", tr("Columns")),
+            ("rows", tr("Rows")),
+            ("grid", tr("Columns and Rows")),
+        ):
+            action = QAction(label, layouts)
+            action.setCheckable(True)
+            action.setChecked(board.layout() == layout)
+            action.triggered.connect(lambda _c=False, value=layout: board.set_layout(value))
+            layouts.addAction(action)
+        if part == "column" and (len(board.board.columns) > 1 or board.board.rows):
+            menu.addAction(tr("Remove This Column"), lambda: board.remove_lane("column", index))
+        if part == "row" and (len(board.board.rows) > 1 or board.board.columns):
+            menu.addAction(tr("Remove This Row"), lambda: board.remove_lane("row", index))
+        menu.addSeparator()
+        menu.addAction(tr("Remove Board"), self.map_scene().delete_selected)
 
     def _line_menu(self, menu: QMenu, item: LineItem) -> None:
         scene = self.map_scene()

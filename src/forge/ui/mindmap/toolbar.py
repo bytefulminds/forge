@@ -304,9 +304,10 @@ class MapToolbar(QFrame):
         scene = self.view.map_scene()
         editing = scene.editing_card()
         cards, lines = scene.selected_cards(), scene.selected_lines()
+        boards = scene.colorable_boards()
         if editing is not None:
-            cards, lines = [editing], []
-        if not cards and not lines:
+            cards, lines, boards = [editing], [], []
+        if not cards and not lines and not boards:
             return False
         self.card_tools.setVisible(bool(cards) and not lines)
         self.text_tools.setVisible(editing is not None)
@@ -352,6 +353,11 @@ class MapToolbar(QFrame):
             rect = rect.united(item.scene_body())
         for line in scene.selected_lines():
             rect = rect.united(line.path().boundingRect())
+        for board in scene.colorable_boards():
+            if board.current is not None:
+                cell = board.cell(*board.current)
+                if cell is not None:
+                    rect = rect.united(board.mapRectToScene(cell))
         if rect.isNull():
             return
         area: QRect = self.view.mapFromScene(rect).boundingRect()

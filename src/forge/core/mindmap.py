@@ -97,9 +97,40 @@ class Line:
 
 
 @dataclass
+class Lane:
+    """A column (width) or a row (height) of a board, with the user's name."""
+
+    title: str = ""
+    size: float = 260.0
+    color: str = ""  # its name gets a tint of this card color; the lane stays neutral
+
+
+@dataclass
+class Board:
+    """Named columns (and optionally rows) drawn behind the cards. Cards are
+    never part of a board; it only gives the space a meaning."""
+
+    id: str
+    x: float = 0.0  # top left
+    y: float = 0.0
+    columns: list[Lane] = field(default_factory=list)  # none: rows only
+    rows: list[Lane] = field(default_factory=list)  # none: columns only
+    height: float = 360.0  # of the body, when there are no rows
+    width: float = 600.0  # of the body, when there are no columns
+
+
+@dataclass
 class MindMap:
     cards: list[Card] = field(default_factory=list)
     lines: list[Line] = field(default_factory=list)
+    boards: list[Board] = field(default_factory=list)
+
+    def new_board_id(self) -> str:
+        used = {b.id for b in self.boards}
+        number = len(self.boards) + 1
+        while f"b{number}" in used:
+            number += 1
+        return f"b{number}"
 
     def card(self, card_id: str) -> Card | None:
         return next((c for c in self.cards if c.id == card_id), None)
@@ -173,7 +204,51 @@ def parse(text: str) -> MindMap:
                 raw.get("flow") is True,
             )
         )
-    return MindMap(cards, lines)
+    return MindMap(cards, lines, _boards(data.get("boards", [])))
+
+
+LANE_MIN = 60.0
+LANE_MAX = 4000.0
+
+
+def _lanes(raw: object, key: str, default: float) -> list[Lane]:
+    if not isinstance(raw, list):
+        return []
+    lanes = []
+    for entry in raw:
+        if isinstance(entry, dict):
+            size = _number(entry.get(key)) or default
+            size = min(LANE_MAX, max(LANE_MIN, size))
+            lanes.append(Lane(str(entry.get("title", "")), size, _color(entry.get("color"), "")))
+    return lanes
+
+
+def _boards(raw: object) -> list[Board]:
+    boards: list[Board] = []
+    seen: set[str] = set()
+    for entry in raw if isinstance(raw, list) else []:
+        if not isinstance(entry, dict) or not str(entry.get("id", "")):
+            continue
+        board_id = str(entry["id"])
+        columns = _lanes(entry.get("columns"), "w", 260.0)
+        rows = _lanes(entry.get("rows"), "h", 180.0)
+        if board_id in seen or not (columns or rows):
+            continue
+        seen.add(board_id)
+        height = _number(entry.get("h")) or 360.0
+        width = _number(entry.get("w")) or 600.0
+        boards.append(
+            Board(
+                board_id,
+                _number(entry.get("x")),
+                _number(entry.get("y")),
+                columns,
+                rows,
+                min(LANE_MAX, max(LANE_MIN, height)),
+                min(LANE_MAX, max(LANE_MIN, width)),
+            )
+        )
+    return boards
 
 
 def _number(value: object) -> float:
@@ -259,10 +334,24 @@ def dump(mind_map: MindMap) -> str:
             entry["flow"] = True
         new_fields = new_fields or len(entry) > 2
         lines.append(json.dumps(entry, ensure_ascii=False))
-    version = FORMAT_VERSION if new_fields else 1
+    boards = []
+    for board in mind_map.boards:
+        entry = {"id": board.id, "x": round(board.x), "y": round(board.y)}
+        if board.columns:
+            entry["columns"] = [_lane(c, "w") for c in board.columns]
+        else:
+            entry["w"] = round(board.width)
+        if board.rows:
+            entry["rows"] = [_lane(r, "h") for r in board.rows]
+        else:
+            entry["h"] = round(board.height)
+        boards.append(json.dumps(entry, ensure_ascii=False))
+    version = FORMAT_VERSION if new_fields or boards else 1
+    board_part = f'  "boards": [{_join(boards)}],\n' if boards else ""
     return (
         "{\n"
         f'  "forgemap": {version},\n'
+        f"{board_part}"
         f'  "cards": [{_join(cards)}],\n'
         f'  "lines": [{_join(lines)}]\n'
         "}\n"
@@ -314,6 +403,13 @@ def progress(text: str) -> tuple[int, int]:
     """Ticked and total checklist items."""
     tasks = [row for row in split_text(text)[1] if row.task]
     return sum(row.done for row in tasks), len(tasks)
+
+
+def _lane(lane: Lane, key: str) -> dict[str, object]:
+    entry: dict[str, object] = {"title": lane.title, key: round(lane.size)}
+    if lane.color:
+        entry["color"] = lane.color
+    return entry
 
 
 def _join(items: list[str]) -> str:
