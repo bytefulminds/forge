@@ -300,7 +300,7 @@ class MapScene(QGraphicsScene):
     def editing_card(self) -> CardItem | None:
         return next((i for i in self.cards.values() if i.editor is not None), None)
 
-    def card_edited(self, item: CardItem, text: str) -> None:
+    def card_edited(self, item: CardItem, text: str, aligns: str | None = None) -> None:
         self.editing_changed.emit(False)
         if not item.alive():
             return
@@ -311,6 +311,8 @@ class MapScene(QGraphicsScene):
         item.is_new = False
         self.last_color = item.card.color
         item.card.text = text
+        if aligns is not None:
+            item.card.aligns = aligns
         item.refresh()
         self.commit()
 
@@ -332,14 +334,24 @@ class MapScene(QGraphicsScene):
         self.commit()
 
     def set_align(self, align: str) -> None:
-        self._set_card_style("align", align)
-
-    def set_size(self, size: str) -> None:
-        self._set_card_style("size", size)
-
-    def _set_card_style(self, name: str, value: str) -> None:
+        """While typing: the selected lines. Otherwise: the description of
+        the selected cards (the title keeps its own alignment)."""
+        editing = self.editing_card()
+        if editing is not None and editing.editor is not None:
+            editing.editor.align_selection(align)
+            return
         for item in self.selected_cards():
-            setattr(item.card, name, value)
+            lines = item.card.text.count("\n") + 1
+            for line in range(1, lines):
+                item.card.set_align(line, align)
+            item.relayout()
+        self.commit()
+
+    def change_size(self, steps: int) -> None:
+        """Text a step bigger or smaller; the same steps back give the start size."""
+        low, high = mm.SIZE_STEPS
+        for item in self.selected_cards():
+            item.card.size = min(high, max(low, item.card.size + steps))
             if item.editor is not None:
                 item.editor.reformat()
             item.relayout()
@@ -559,7 +571,7 @@ class MapScene(QGraphicsScene):
             copy = mm.Card(
                 self.map.new_id(), card.x + dx, card.y + dy, card.text, card.color, card.link
             )
-            copy.width, copy.align, copy.size = card.width, card.align, card.size
+            copy.width, copy.aligns, copy.size = card.width, card.aligns, card.size
             self.map.cards.append(copy)
             added.append(self._add_card_item(copy))
             new_ids[card.id] = copy.id

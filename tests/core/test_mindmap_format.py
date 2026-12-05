@@ -102,3 +102,21 @@ def test_card_text_title_notes_and_checklist() -> None:
     assert mm.toggle_task("Shop\n  - [x] bread", 1) == "Shop\n  - [ ] bread"
     assert mm.toggle_task("Shop\nnote", 1) == "Shop\nnote"
     assert mm.progress("Shop\n- [x] a\n- [ ] b\nnote") == (1, 2)
+
+
+def test_line_alignment_and_size_steps() -> None:
+    card = mm.Card("a", text="Title\none\ntwo")
+    card.set_align(2, "right")
+    assert card.aligns == "ccr" and card.align_of(2) == "right" and card.align_of(9) == "center"
+    card.set_align(2, "center")
+    assert card.aligns == ""
+    card.size = 2
+    assert abs(card.scale() - 1.21) < 1e-9
+    early = mm.parse(
+        '{"cards": [{"id": "a", "text": "T\\nx\\ny", "align": "left", "size": "large"},'
+        ' {"id": "b", "size": 99, "aligns": "lzr"}]}'
+    )
+    assert (early.cards[0].aligns, early.cards[0].size) == ("cll", 3)
+    assert (early.cards[1].aligns, early.cards[1].size) == ("lcr", mm.SIZE_STEPS[1])
+    text = mm.dump(early)
+    assert '"aligns": "cll", "size": 3' in text and mm.parse(text) == early

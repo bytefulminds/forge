@@ -165,10 +165,10 @@ class MapToolbar(QFrame):
             button = self._button(self.card_tools, tip, checkable=True)
             button.clicked.connect(lambda _c=False, a=align: scene().set_align(a))
             self.aligns[align] = button
-        self.smaller = self._button(self.card_tools, tr("Small text"), checkable=True)
-        self.smaller.clicked.connect(lambda on: scene().set_size("small" if on else "normal"))
-        self.larger = self._button(self.card_tools, tr("Large text"), checkable=True)
-        self.larger.clicked.connect(lambda on: scene().set_size("large" if on else "normal"))
+        self.smaller = self._button(self.card_tools, tr("Smaller text"))
+        self.smaller.clicked.connect(lambda: scene().change_size(-1))
+        self.larger = self._button(self.card_tools, tr("Larger text"))
+        self.larger.clicked.connect(lambda: scene().change_size(1))
         self.checklist = self._button(self.card_tools, tr("Add a checklist row") + "  (Ctrl+L)")
         self.checklist.clicked.connect(self._add_task_row)
         # While typing: marks around the selection.
@@ -312,12 +312,24 @@ class MapToolbar(QFrame):
         self.text_tools.setVisible(editing is not None)
         self.line_tools.setVisible(bool(lines) and not cards)
         self.checklist.setVisible(len(cards) == 1)
-        aligns = {item.card.align for item in cards}
-        sizes = {item.card.size for item in cards}
+        if editing is not None and editing.editor is not None:
+            aligns = {editing.editor.caret_align()}
+        else:  # the description lines
+            aligns = {
+                item.card.align_of(line)
+                for item in cards
+                for line in range(1, item.card.text.count("\n") + 1)
+            }
         for align, button in self.aligns.items():
             button.setChecked(aligns == {align})
-        self.smaller.setChecked(sizes == {"small"})
-        self.larger.setChecked(sizes == {"large"})
+        low, high = mm.SIZE_STEPS
+        sizes = {item.card.size for item in cards}
+        self.smaller.setEnabled(any(size > low for size in sizes))
+        self.larger.setEnabled(any(size < high for size in sizes))
+        steps = sizes.pop() if len(sizes) == 1 else None
+        hint = "" if not steps else f"  ({'+' if steps > 0 else ''}{steps})"
+        self.smaller.setToolTip(tr("Smaller text") + hint)
+        self.larger.setToolTip(tr("Larger text") + hint)
         toggles = (
             (self.dashed, "dashed"),
             (self.arrow_start, "arrow_start"),

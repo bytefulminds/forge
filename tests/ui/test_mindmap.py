@@ -441,12 +441,37 @@ def test_typing_formats_and_card_layout(qtbot: QtBot, tmp_path: Path) -> None:
     toolbar = canvas.toolbar
     toolbar._appear()
     assert toolbar.isVisible() and toolbar.text_tools.isVisible()  # the bar stays while typing
-    toolbar.aligns["left"].click()
-    toolbar.larger.click()
     qtbot.keyClick(canvas, Qt.Key.Key_Escape)
+    assert parsed(tab).card("c1").text == "**Root**"  # type: ignore[union-attr]
+
+
+def test_alignment_per_line_and_size_in_steps(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene, toolbar = preview.map_scene, preview.canvas.toolbar
+    root = scene.cards["c1"]
+    root.card.text = "Root\nfirst note\nsecond note"
+    scene.edit_card(root)
+    editor = root.editor
+    assert editor is not None
+    cursor = editor.textCursor()
+    cursor.movePosition(cursor.MoveOperation.End)  # the caret on the last line
+    editor.setTextCursor(cursor)
+    toolbar._appear()
+    toolbar.aligns["right"].click()  # while typing: only the caret's line
+    assert toolbar.aligns["right"].isChecked()
+    root.finish_edit()
     saved = parsed(tab).card("c1")
-    assert saved is not None
-    assert (saved.text, saved.align, saved.size) == ("**Root**", "left", "large")
+    assert saved is not None and saved.aligns == "ccr"  # the title stays centered
+    scene.clearSelection()
+    root.setSelected(True)
+    toolbar._appear()
+    toolbar.aligns["left"].click()  # a selected card: its description
+    assert parsed(tab).card("c1").aligns == "cll"  # type: ignore[union-attr]
+    for button in (toolbar.larger, toolbar.larger, toolbar.smaller):
+        button.click()
+    assert parsed(tab).card("c1").size == 1  # type: ignore[union-attr]
+    toolbar.smaller.click()  # the same steps back: the size it started with
+    assert parsed(tab).card("c1").size == 0  # type: ignore[union-attr]
 
 
 def test_a_tab_typed_into_a_card_makes_a_connected_card(qtbot: QtBot, tmp_path: Path) -> None:

@@ -130,8 +130,7 @@ class MapView(QGraphicsView):
         self.toolbar.schedule()  # while typing it holds the text tools
 
     def _editing_moved(self) -> None:
-        if self.toolbar.isVisible():
-            self.toolbar.follow()
+        self.toolbar.refresh()  # follows the card, and shows the caret line's alignment
 
     # Zoom and pan
     def zoom(self) -> float:

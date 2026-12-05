@@ -74,19 +74,16 @@ FLOW_PATTERN = [3.0, 2.5]  # dash and gap, in line widths
 FLOW_LENGTH = sum(FLOW_PATTERN)
 
 
-SCALES = {"small": 0.85, "normal": 1.0, "large": 1.35}  # card text sizes
-
-
-def title_font(size: str = "normal") -> QFont:
+def title_font(scale: float = 1.0) -> QFont:
     font = QFont(QGuiApplication.font())
-    font.setPixelSize(round(15 * SCALES.get(size, 1.0)))
+    font.setPixelSize(max(6, round(15 * scale)))
     font.setWeight(QFont.Weight.Bold)
     return font
 
 
-def body_font(size: str = "normal") -> QFont:
+def body_font(scale: float = 1.0) -> QFont:
     font = QFont(QGuiApplication.font())
-    font.setPixelSize(round(13 * SCALES.get(size, 1.0)))
+    font.setPixelSize(max(6, round(13 * scale)))
     return font
 
 
@@ -251,12 +248,55 @@ class CardEditor(QGraphicsTextItem):
         document = self.document()
         assert document is not None
         document.setDocumentMargin(0)
-        self.setFont(body_font(card.card.size))
+        self.setFont(body_font(card.card.scale()))
         self.setDefaultTextColor(QColor(card.map_scene.theme.text))
         self.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         self.setPlainText(card.card.text)
+        block = document.firstBlock()  # each line keeps its own alignment
+        while block.isValid():
+            layout = QTextBlockFormat(block.blockFormat())
+            layout.setAlignment(_ALIGN[card.card.align_of(block.blockNumber())])
+            QTextCursor(block).setBlockFormat(layout)
+            block = block.next()
+        document.clearUndoRedoStacks()
         document.contentsChanged.connect(self._changed)
         self._bold_title()
+
+    def contents(self) -> tuple[str, str]:
+        """The text as it will be kept, and its lines' alignment letters."""
+        document = self.document()
+        lines: list[tuple[str, str]] = []
+        block = document.firstBlock() if document is not None else None
+        while block is not None and block.isValid():
+            align = block.blockFormat().alignment()
+            letter = "l" if align & Qt.AlignmentFlag.AlignLeft else "c"
+            if align & Qt.AlignmentFlag.AlignRight:
+                letter = "r"
+            task = block.text().lstrip().startswith("- [")
+            lines.append((block.text().rstrip(), "c" if task else letter))
+            block = block.next()
+        while lines and not lines[0][0].strip():
+            lines.pop(0)
+        while lines and not lines[-1][0].strip():
+            lines.pop()
+        text = "\n".join(line for line, _letter in lines)
+        return text, "".join(letter for _line, letter in lines).rstrip("c")
+
+    def align_selection(self, align: str) -> None:
+        """Align the lines of the selection (or the caret's line)."""
+        cursor = self.textCursor()
+        layout = QTextBlockFormat()
+        layout.setAlignment(_ALIGN[align])
+        cursor.mergeBlockFormat(layout)
+        self.card.relayout()  # also tells the toolbar
+
+    def caret_align(self) -> str:
+        align = self.textCursor().blockFormat().alignment()
+        if align & Qt.AlignmentFlag.AlignRight:
+            return "right"
+        if align & Qt.AlignmentFlag.AlignLeft:
+            return "left"
+        return "center"
 
     def _changed(self) -> None:
         if self._formatting:
@@ -271,17 +311,17 @@ class CardEditor(QGraphicsTextItem):
     def _tab_typed(self) -> None:
         """A tab got into the text (on macOS Tab can arrive as typed text):
         take it out again and do what Tab does, a connected card."""
-        cursor = self.textCursor()
-        position = cursor.position()
-        before = self.toPlainText()[:position].count("\t")
+        document = self.document()
+        if document is None:
+            return
         self._formatting = True
-        try:
-            self.setPlainText(self.toPlainText().replace("\t", ""))
+        try:  # delete the tabs in place, so the lines keep their formats
+            found = document.find("\t")
+            while not found.isNull():
+                found.removeSelectedText()
+                found = document.find("\t")
         finally:
             self._formatting = False
-        cursor = self.textCursor()
-        cursor.setPosition(max(0, position - before))
-        self.setTextCursor(cursor)
         self._bold_title()
         QTimer.singleShot(0, self._connected_card)
 
@@ -295,8 +335,8 @@ class CardEditor(QGraphicsTextItem):
             scene.edit_card(scene.add_child(card))
 
     def reformat(self) -> None:
-        """The card's alignment or text size changed."""
-        self.setFont(body_font(self.card.card.size))
+        """The card's text size changed."""
+        self.setFont(body_font(self.card.card.scale()))
         self._bold_title()
 
     def wrap(self, before: str, after: str | None = None) -> None:
@@ -330,17 +370,16 @@ class CardEditor(QGraphicsTextItem):
             while block.isValid():
                 cursor.setPosition(block.position())
                 task = block.blockNumber() > 0 and block.text().lstrip().startswith("- [")
-                layout = QTextBlockFormat()
-                layout.setAlignment(
-                    Qt.AlignmentFlag.AlignLeft if task else _ALIGN[self.card.card.align]
-                )
-                cursor.setBlockFormat(layout)
+                if task:  # checklist rows always line up on the left
+                    layout = QTextBlockFormat(block.blockFormat())
+                    layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
+                    cursor.setBlockFormat(layout)
                 cursor.movePosition(
                     QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor
                 )
                 chars = QTextCharFormat()
-                size = self.card.card.size
-                chars.setFont(title_font(size) if block.blockNumber() == 0 else body_font(size))
+                scale = self.card.card.scale()
+                chars.setFont(title_font(scale) if block.blockNumber() == 0 else body_font(scale))
                 cursor.setCharFormat(chars)
                 block = block.next()
             cursor.endEditBlock()
@@ -494,9 +533,9 @@ class CardItem(QGraphicsObject):
         card = self.card
         title, rows = mm.split_text(card.text)
         done, total = mm.progress(card.text)
-        tfont, bfont, sfont = title_font(card.size), body_font(card.size), small_font()
+        scale = card.scale()
+        tfont, bfont, sfont = title_font(scale), body_font(scale), small_font()
         theme = self.map_scene.theme
-        align = card.align
         pill = f"{done}/{total}" if total else ""
         pill_width = _advance(pill, sfont) + 12 if pill else 0.0
         if card.width:
@@ -529,7 +568,7 @@ class CardItem(QGraphicsObject):
         else:
             if title:
                 reserve = pill_width + 6 if pill else 0.0  # the pill, kept symmetric
-                static = _Rich(title, tfont, column - 2 * reserve, align, theme)
+                static = _Rich(title, tfont, column - 2 * reserve, card.align_of(0), theme)
                 self._title = _Text(QPointF(PADDING + reserve, top), static, tfont)
                 texts.append(self._title)
                 top += static.size().height()
@@ -552,7 +591,7 @@ class CardItem(QGraphicsObject):
                     )
                     top += max(BOX + 6, static.size().height())
                 elif row.text.strip():
-                    static = _Rich(row.text, bfont, column, align, theme)
+                    static = _Rich(row.text, bfont, column, card.align_of(row.index), theme)
                     texts.append(_Text(QPointF(PADDING, top), static, bfont, 0.72))
                     top += static.size().height()
                 else:
@@ -786,13 +825,13 @@ class CardItem(QGraphicsObject):
         editor = self.editor
         if editor is None:
             return
-        text = "\n".join(line.rstrip() for line in editor.toPlainText().split("\n")).strip()
+        text, aligns = editor.contents()
         self.editor = None
         editor.setParentItem(None)
         if editor.scene() is not None:
             editor.scene().removeItem(editor)  # type: ignore[union-attr]
         editor.deleteLater()
-        self.map_scene.card_edited(self, text)
+        self.map_scene.card_edited(self, text, aligns)
 
     def abandon_edit(self) -> None:
         """Drop the editor without keeping its text (the map is reloaded)."""

@@ -37,8 +37,13 @@ EXTENSION = ".forgemap"
 COLORS = ("default", "blue", "green", "yellow", "red", "purple", "orange", "gray")
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg")
 SIDES = ("t", "r", "b", "l")
-ALIGNS = ("center", "left", "right")  # the first is the default
-SIZES = ("normal", "small", "large")
+# Each line of a card has its own alignment, stored as one letter per line
+# ("aligns": "cll"): c center (the default), l left, r right.
+ALIGN_LETTERS = {"c": "center", "l": "left", "r": "right"}
+LETTER_OF = {name: letter for letter, name in ALIGN_LETTERS.items()}
+# Card text size: steps of 10 percent up or down from the normal size.
+SIZE_STEPS = (-4, 8)
+SIZE_STEP = 1.1
 MIN_WIDTH, MAX_WIDTH = 120, 640
 _TASK = re.compile(r"^([-*+]) \[( |x|X)\] ?(.*)$")
 
@@ -61,8 +66,21 @@ class Card:
     color: str = "default"
     link: str = ""
     width: float = 0.0  # 0: as wide as the text needs
-    align: str = "center"
-    size: str = "normal"
+    aligns: str = ""  # one letter per line, see ALIGN_LETTERS; missing lines: center
+    size: int = 0  # steps from the normal text size
+
+    def align_of(self, line: int) -> str:
+        """The alignment of line ``line`` of the text: center, left or right."""
+        letter = self.aligns[line] if 0 <= line < len(self.aligns) else "c"
+        return ALIGN_LETTERS.get(letter, "center")
+
+    def set_align(self, line: int, align: str) -> None:
+        letters = list(self.aligns.ljust(line + 1, "c"))
+        letters[line] = LETTER_OF.get(align, "c")
+        self.aligns = "".join(letters).rstrip("c")
+
+    def scale(self) -> float:
+        return float(SIZE_STEP**self.size)
 
 
 @dataclass
@@ -128,8 +146,8 @@ def parse(text: str) -> MindMap:
                 color=_color(raw.get("color"), "default"),
                 link=str(raw.get("link", "")),
                 width=min(MAX_WIDTH, max(MIN_WIDTH, width)) if width > 0 else 0.0,
-                align=_choice(raw.get("align"), ALIGNS),
-                size=_choice(raw.get("size"), SIZES),
+                aligns=_aligns(raw),
+                size=_size(raw.get("size")),
             )
         )
     lines: list[Line] = []
@@ -164,8 +182,25 @@ def _number(value: object) -> float:
     return float(value)
 
 
-def _choice(value: object, choices: tuple[str, ...]) -> str:
-    return str(value) if value in choices else choices[0]
+def _aligns(raw: dict[str, object]) -> str:
+    value = raw.get("aligns")
+    if isinstance(value, str):
+        return "".join(c if c in ALIGN_LETTERS else "c" for c in value).rstrip("c")
+    old = raw.get("align")  # an early test version: one alignment for the description
+    if old in ("left", "right"):
+        lines = str(raw.get("text", "")).count("\n") + 1
+        return ("c" + LETTER_OF[str(old)] * (lines - 1)).rstrip("c")
+    return ""
+
+
+def _size(value: object) -> int:
+    if value == "small":  # an early test version
+        return -2
+    if value == "large":
+        return 3
+    if isinstance(value, bool) or not isinstance(value, int):
+        return 0
+    return min(SIZE_STEPS[1], max(SIZE_STEPS[0], value))
 
 
 def _color(value: object, fallback: str) -> str:
@@ -196,10 +231,10 @@ def dump(mind_map: MindMap) -> str:
         if card.width:
             item["w"] = round(card.width)
             new_fields = True
-        if card.align != ALIGNS[0]:
-            item["align"] = card.align
+        if card.aligns.rstrip("c"):
+            item["aligns"] = card.aligns.rstrip("c")
             new_fields = True
-        if card.size != SIZES[0]:
+        if card.size:
             item["size"] = card.size
             new_fields = True
         if card.color in COLORS[6:]:

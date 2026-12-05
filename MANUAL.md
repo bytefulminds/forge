@@ -726,8 +726,11 @@ File > New Mind Map starts one; save it as a `.forgemap` file. Opening a `.forge
 shows the map.
 
 **Cards.** The first line of a card is its title, in bold; the lines below are its
-description, under a thin line. Text is centered, unless you align a card left or right,
-and a card can have small, normal or large text. Lines that start with `- [ ] ` are a
+description, under a thin line. Text is centered unless you align it: while typing, the
+align buttons work on the lines you selected (or the line with the caret); on a selected
+card they align its description, so the title keeps its own alignment. The text size
+goes up or down in small steps for the whole card, and the same number of steps back
+returns it to the normal size. Lines that start with `- [ ] ` are a
 checklist: click a box to tick it, and the card shows how many are done. Inside a card,
 `**bold**`, `*italic*`, `` `code` ``, `==highlight==` and `~~struck~~` are shown
 formatted; while typing, `Ctrl+B`, `Ctrl+I`, `Ctrl+E` and `Ctrl+H` (`Cmd` on macOS) or

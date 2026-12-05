@@ -10,8 +10,8 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
 
 - Mind maps (File > New Mind Map, `.forgemap` files): a free canvas of cards for
   dumping and connecting ideas, alone or in a meeting.
-  - Cards have a title and description (centered, or aligned left or right; small,
-    normal or large text), a checklist with clickable boxes, bold, italic, code,
+  - Cards have a title and description (each line centered, or aligned left or right;
+    text a few steps smaller or larger), a checklist with clickable boxes, bold, italic, code,
     highlight and strikethrough marks, eight colors (keys `0` to `7`), and a link to a
     file, picture (shown in the card) or web page.
   - Screenshots pasted into a map that was never saved wait in Forge's data folder and
