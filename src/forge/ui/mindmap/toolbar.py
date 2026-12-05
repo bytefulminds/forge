@@ -29,10 +29,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from forge.core import card_icons
 from forge.core import mindmap as mm
 from forge.i18n.translator import tr
 from forge.themes.theme import Theme
 from forge.ui.icons import themed_icon
+from forge.ui.mindmap import card_icon
 from forge.ui.mindmap.items import CardEditor, card_colors
 
 if TYPE_CHECKING:
@@ -153,6 +155,21 @@ def size_icon(theme: Theme, large: bool, ratio: float = 2.0) -> QIcon:
     return _done(pixmap, painter, ratio)
 
 
+def picker_icon(theme: Theme) -> QIcon:
+    """The toolbar's icon button: Lucide's shapes, from the card icon set."""
+    shapes = card_icons.get("lucide:shapes")
+    icon = QIcon()
+    if shapes is None:
+        return icon
+    for mode, color in (
+        (QIcon.Mode.Normal, theme.text_muted),
+        (QIcon.Mode.Active, theme.text),
+        (QIcon.Mode.Disabled, theme.text_disabled),
+    ):
+        icon.addPixmap(card_icon.pixmap(shapes, QColor(color), SWATCH), mode)
+    return icon
+
+
 class MapToolbar(QFrame):
     """Colors for cards and lines; for cards their layout, and while typing the
     text marks; for lines their style."""
@@ -190,6 +207,8 @@ class MapToolbar(QFrame):
         self.larger.clicked.connect(lambda: scene().change_size(1))
         self.checklist = self._button(self.card_tools, tr("Add a checklist row") + "  (Ctrl+L)")
         self.checklist.clicked.connect(self._add_task_row)
+        self.icon = self._button(self.card_tools, tr("Icon") + "  (Ctrl+I)")
+        self.icon.clicked.connect(lambda: self.view.choose_icon())
         # While typing: marks around the selection.
         self.text_tools = self._group()
         self.marks: dict[str, QToolButton] = {}
@@ -276,6 +295,7 @@ class MapToolbar(QFrame):
         for button, name in icons:
             button.setIcon(themed_icon(name, theme.text_muted, theme.text, theme.text_disabled))
         self.flow.setIcon(flow_icon(theme))
+        self.icon.setIcon(picker_icon(theme))
         self.reverse.setIcon(reverse_icon(theme))
 
     def _editor(self) -> CardEditor | None:
@@ -335,6 +355,7 @@ class MapToolbar(QFrame):
         self.text_tools.setVisible(editing is not None)
         self.line_tools.setVisible(bool(lines) and not cards)
         self.checklist.setVisible(len(cards) == 1)
+        self.icon.setVisible(editing is None)
         if editing is not None and editing.editor is not None:
             aligns = {editing.editor.caret_align()}
         else:  # the description lines

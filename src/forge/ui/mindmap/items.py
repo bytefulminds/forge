@@ -7,6 +7,7 @@ gets a live text item. That keeps a map with hundreds of cards smooth.
 from __future__ import annotations
 
 import html
+import math
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -49,12 +50,14 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from forge.core import card_icons
 from forge.core import mindmap as mm
+from forge.core.card_icons import CardIcon
 from forge.core.mindmap import Anchor
 from forge.themes.theme import Theme
 from forge.themes.tokens import MARK_COLORS
 from forge.ui.icons import status_pixmap
-from forge.ui.mindmap import geometry
+from forge.ui.mindmap import card_icon, geometry
 
 if TYPE_CHECKING:
     from forge.ui.mindmap.scene import MapScene
@@ -538,10 +541,14 @@ class CardItem(QGraphicsObject):
         theme = self.map_scene.theme
         pill = f"{done}/{total}" if total else ""
         pill_width = _advance(pill, sfont) + 12 if pill else 0.0
+        icon = card_icons.get(card.icon)
+        icon_size = QFontMetricsF(tfont).height() * 1.05
+        icon_gap = 6 * scale
+        icon_room = icon_size + icon_gap if (icon and title) else (icon_size if icon else 0.0)
         if card.width:
             column = card.width - 2 * PADDING
         else:
-            natural = _advance(title, tfont) + (2 * (pill_width + 6) if pill else 0)
+            natural = _advance(title, tfont) + icon_room + (2 * (pill_width + 6) if pill else 0)
             for row in rows:
                 extra = BOX + BOX_GAP if row.task else 0.0
                 natural = max(natural, _advance(row.text, bfont) + extra)
@@ -556,23 +563,65 @@ class CardItem(QGraphicsObject):
         texts: list[_Text] = []
         boxes: list[_Box] = []
         self._title = None
+        self._icon: tuple[CardIcon, QRectF] | None = None
         self._divider = None
-        if self.picture is not None:
+        described = any(row.task or row.text.strip() for row in rows)
+
+        def picture(top: float, before: bool, after: bool) -> float:
+            """Place the picture at ``top``, with room around it; the new top."""
+            if self.picture is None:
+                return top
             size = self.picture.deviceIndependentSize()
+            top += PICTURE_GAP if before else 0.0
             self._picture_at = QPointF(PADDING + (column - size.width()) / 2, top)
-            top += size.height() + (PICTURE_GAP if (title or rows or self.editor) else 0)
+            return top + size.height() + (PICTURE_GAP if after else 0.0)
+
+        # The title (with its icon) comes first, so a picture can have one; the
+        # picture follows, then the description. While typing: text, picture.
         self._editor_at = QPointF(PADDING, top)
         if self.editor is not None:
             self.editor.setTextWidth(column)
             top += max(18.0, self.editor.boundingRect().height())
+            top = picture(top, before=True, after=False)
         else:
-            if title:
+            if not (title or icon):
+                top = picture(top, before=False, after=described)
+            if title or icon:
                 reserve = pill_width + 6 if pill else 0.0  # the pill, kept symmetric
-                static = _Rich(title, tfont, column - 2 * reserve, card.align_of(0), theme)
-                self._title = _Text(QPointF(PADDING + reserve, top), static, tfont)
-                texts.append(self._title)
-                top += static.size().height()
-                if any(row.task or row.text.strip() for row in rows):
+                room = column - 2 * reserve
+                height = 0.0
+                if icon is not None:
+                    # The icon goes before the title; the two are aligned as one.
+                    group = icon_size
+                    static = None
+                    if title:
+                        static = _Rich(title, tfont, room - icon_room, card.align_of(0), theme)
+                        text_width = min(room - icon_room, math.ceil(static.ideal_width()) + 1)
+                        static.document.setTextWidth(max(1.0, text_width))
+                        group = icon_room + text_width
+                        height = static.size().height()
+                    align = card.align_of(0)
+                    left = PADDING + reserve
+                    if align == "center":
+                        left += max(0.0, (room - group) / 2)
+                    elif align == "right":
+                        left += max(0.0, room - group)
+                    line_height = QFontMetricsF(tfont).height()
+                    rect = QRectF(left, top + (line_height - icon_size) / 2, icon_size, icon_size)
+                    self._icon = (icon, rect)
+                    height = max(height, icon_size)
+                    if static is not None:
+                        self._title = _Text(QPointF(left + icon_room, top), static, tfont)
+                        texts.append(self._title)
+                else:
+                    static = _Rich(title, tfont, room, card.align_of(0), theme)
+                    self._title = _Text(QPointF(PADDING + reserve, top), static, tfont)
+                    texts.append(self._title)
+                    height = static.size().height()
+                top += height
+                if self.picture is not None:
+                    top = picture(top, before=True, after=described)
+                elif described:
                     self._divider = top + 7  # title above, description below
                     top += 14
             for index, row in enumerate(rows):
@@ -614,6 +663,8 @@ class CardItem(QGraphicsObject):
         self._editor_at += offset
         if self._divider is not None:
             self._divider += offset.y()
+        if self._icon is not None:
+            self._icon = (self._icon[0], self._icon[1].translated(offset))
         self._texts = texts
         self._boxes = boxes
         self._pill = None
@@ -707,6 +758,9 @@ class CardItem(QGraphicsObject):
         if detail < 0.25:
             return
         text_color = QColor(theme.text)
+        if self._icon is not None and self.editor is None:
+            icon, rect = self._icon
+            card_icon.draw(painter, icon, rect, card_icon.icon_color(icon, text_color, fill))
         if detail < 0.5:
             if self._title is not None:
                 self._title.text.draw(painter, self._title.at, text_color)

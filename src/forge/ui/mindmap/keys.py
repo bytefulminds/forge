@@ -3,12 +3,13 @@
 It follows what you are doing (nothing selected, a card, a line, typing in a
 card), so the keys you need next are always in view. The minimize button (or
 the title) folds it into its question mark with a short animation; click the
-question mark to bring it back. It stays folded for the rest of the session.
+question mark to bring it back. Forge remembers it, also after a restart.
 """
 
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from html import escape
 from typing import TYPE_CHECKING
 
@@ -80,6 +81,7 @@ def rows_for(editing: bool, cards: int, lines: int, boards: int = 0) -> list[tup
             (tr("Arrows"), tr("Next card")),
             (tr("Alt+Arrows"), tr("Move")),
             ("Ctrl+L", tr("Checklist row")),
+            ("Ctrl+I", tr("Icon")),
             ("Ctrl+D", tr("Duplicate")),
             (tr("Drag the edge"), tr("Connect")),
             ("Delete", tr("Remove")),
@@ -104,7 +106,9 @@ def naming_rows() -> list[tuple[str, str]]:
 
 
 class KeyPanel(QFrame):
-    folded = False  # for the whole session, all maps
+    folded = False  # for all maps; the main window keeps it in the settings
+    # Called with the new state after the user folds or opens the panel.
+    on_fold: Callable[[bool], None] | None = None
 
     def __init__(self, view: MapView) -> None:
         super().__init__(view)
@@ -181,6 +185,8 @@ class KeyPanel(QFrame):
     def fold(self) -> None:
         """Fold into the question mark, or open again, animated."""
         KeyPanel.folded = not KeyPanel.folded
+        if KeyPanel.on_fold is not None:
+            KeyPanel.on_fold(KeyPanel.folded)
         opening = not KeyPanel.folded
         self.toggle.setToolTip(tr("Show the keys") if KeyPanel.folded else tr("Hide the keys"))
         if opening:

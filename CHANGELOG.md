@@ -13,7 +13,10 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
   - Cards have a title and description (each line centered, or aligned left or right;
     text a few steps smaller or larger), a checklist with clickable boxes, bold, italic, code,
     highlight and strikethrough marks, eight colors (keys `0` to `7`), and a link to a
-    file, picture (shown in the card) or web page.
+    file, picture (shown in the card, below the title) or web page.
+  - Icons on cards: about 2,500 generic icons (Lucide) and 3,400 brand logos (Simple
+    Icons) such as PostgreSQL, Docker or Facebook, in their brand color. Search them by
+    name or tag with `Ctrl+I`, the toolbar or the right-click menu; they work offline.
   - Boards: named columns, named rows, or both, each with an optional color, drawn
     behind the cards to give the space a meaning (phases, categories). Several per map;
     they never hold or move cards.
@@ -22,7 +25,8 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
   - Capture by keyboard: just type for a card, `Shift+Enter` for the next one, `Tab` for
     a connected one, `Ctrl+L` for a checklist row, arrow keys to move between cards. New
     cards keep the color of the card they come from. A panel in the corner always shows
-    the keys for what you are doing; its minimize button folds it into a `?`.
+    the keys for what you are doing; its minimize button folds it into a `?`, and Forge
+    remembers that, also after a restart.
   - Lines start and end exactly where you draw them on a card's edge and stay there;
     give them their own color, a dashed style, arrows at either end or a flowing line
     whose dashes run from start to end, drag their ends to move them, and reverse their

@@ -68,6 +68,7 @@ class Card:
     width: float = 0.0  # 0: as wide as the text needs
     aligns: str = ""  # one letter per line, see ALIGN_LETTERS; missing lines: center
     size: int = 0  # steps from the normal text size
+    icon: str = ""  # "lucide:database" or "brand:postgresql", see core.card_icons
 
     def align_of(self, line: int) -> str:
         """The alignment of line ``line`` of the text: center, left or right."""
@@ -179,6 +180,7 @@ def parse(text: str) -> MindMap:
                 width=min(MAX_WIDTH, max(MIN_WIDTH, width)) if width > 0 else 0.0,
                 aligns=_aligns(raw),
                 size=_size(raw.get("size")),
+                icon=str(raw.get("icon", "")),
             )
         )
     lines: list[Line] = []
@@ -311,6 +313,8 @@ def dump(mind_map: MindMap) -> str:
             new_fields = True
         if card.size:
             item["size"] = card.size
+        if card.icon:
+            item["icon"] = card.icon
             new_fields = True
         if card.color in COLORS[6:]:
             new_fields = True

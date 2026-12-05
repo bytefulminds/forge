@@ -65,14 +65,18 @@ and pick up where you left off next time. Capture by keyboard (just type, Enter 
 next card, Tab for a connected one), color cards and lines, and link files, pictures and
 web pages. A `.forgemap` file is readable JSON, so it sits well in git.
 
-![A mind map of ideas around a central card, with colored branches, a checklist, a picture and a dashed line with arrows](docs/images/forge-mindmap.png)
+![A mind map of ideas around a central card, with icons and logos on the cards, colored branches, a checklist, a picture with a title and a dashed line with arrows](docs/images/forge-mindmap.png)
+
+Give cards an icon to see the parts come together: a database, a server, a user, or a
+product logo such as PostgreSQL, Docker or Facebook in its own color. Search thousands of
+icons by name with `Ctrl+I`.
 
 Put a board behind the cards to give the space a meaning: named columns for phases, rows
 for categories, or both, each with its own color. Cards get bold, italic, code, highlight
 and strikethrough, per line alignment and a size; lines get arrows at either end and a
 flowing dash that shows the direction.
 
-![A board with Ideas, Building and Done columns behind cards, and the toolbar above a selected card](docs/images/forge-mindmap-board.png)
+![A board with Ideas, Building and Done columns behind cards with icons, and the toolbar above a selected card](docs/images/forge-mindmap-board.png)
 
 ### JSON: format, validate, explore
 
@@ -246,7 +250,7 @@ src/forge/
   i18n/        translation catalogs and tr()
   extensions/  the internal API the built-in tools use
   tools/       JSON, YAML, XML, Markdown, CSV, Compare, Find in Files
-  resources/   fonts, Lucide icons, Mermaid, translations
+  resources/   fonts, Lucide icons and Simple Icons logos, Mermaid, translations
 docs/images/   screenshots for this README
 packaging/     PyInstaller spec, icons, macOS, Linux and Windows build scripts
 scripts/       release notes from CHANGELOG.md
@@ -266,7 +270,8 @@ Every user-facing string goes through `tr("English text")`. Translations live in
 Forge is built on [Qt](https://www.qt.io) through [PyQt6](https://www.riverbankcomputing.com/software/pyqt/)
 and [QScintilla](https://www.riverbankcomputing.com/software/qscintilla/). It bundles
 [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL),
-[Lucide](https://lucide.dev) icons (ISC) and [Mermaid](https://mermaid.js.org) (MIT).
+[Lucide](https://lucide.dev) icons (ISC), [Simple Icons](https://simpleicons.org) logos
+(CC0; brand names and logos are trademarks of their owners) and [Mermaid](https://mermaid.js.org) (MIT).
 
 ## License
 
