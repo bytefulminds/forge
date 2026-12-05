@@ -10,9 +10,24 @@ the title bar moves the window, double-clicking maximizes (zooms), and
 
 from __future__ import annotations
 
+import os
 import sys
+import time
+import weakref
+from collections.abc import Callable
 
-from PyQt6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, Qt
+from PyQt6.QtCore import (
+    QAbstractNativeEventFilter,
+    QByteArray,
+    QEvent,
+    QObject,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    Qt,
+    QTimer,
+)
 from PyQt6.QtGui import (
     QColor,
     QCursor,
@@ -539,6 +554,67 @@ class WindowHeader(QWidget):
         layout.addWidget(self.menu_row)
 
 
+_NS_LEFT_MOUSE_DOWN = 1  # NSEventTypeLeftMouseDown
+
+
+class _MacEdgeClicks(QAbstractNativeEventFilter):
+    """Double-clicks on the window edges, seen before macOS handles them.
+
+    macOS resizes Forge's frameless window itself when an edge is dragged,
+    so the clicks on an edge never reach Qt. Qt does show every NSEvent to
+    native event filters first ("mac_generic_NSEvent"); this one catches the
+    second click of a double-click on an edge. Set FORGE_DEBUG_EDGES=1 to see
+    what it gets."""
+
+    def __init__(self, resizer: EdgeResizer) -> None:
+        super().__init__()
+        self._resizer = weakref.ref(resizer)
+        self._debug = bool(os.environ.get("FORGE_DEBUG_EDGES"))
+        self._send: Callable[[int, int], int] | None = None
+        self._type = self._clicks = 0
+        try:
+            import ctypes
+            import ctypes.util
+
+            objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc") or "")
+            objc.sel_registerName.restype = ctypes.c_void_p
+            objc.sel_registerName.argtypes = [ctypes.c_char_p]
+            prototype = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)
+            self._send = prototype(("objc_msgSend", objc))
+            self._type = objc.sel_registerName(b"type")
+            self._clicks = objc.sel_registerName(b"clickCount")
+        except (OSError, AttributeError) as exc:
+            if self._debug:
+                print(f"forge edges: no Objective-C runtime ({exc})", file=sys.stderr)
+
+    def nativeEventFilter(  # type: ignore[override]
+        self, event_type: QByteArray | bytes | bytearray | memoryview | None, message: object
+    ) -> tuple[bool, int]:
+        resizer = self._resizer()
+        if resizer is None or self._send is None or message is None:
+            return False, 0
+        if isinstance(event_type, QByteArray):
+            kind = event_type.data()
+        else:
+            kind = bytes(event_type) if event_type is not None else b""
+        if kind not in (b"mac_generic_NSEvent", b"NSEvent"):
+            return False, 0
+        event = int(message)  # type: ignore[call-overload]
+        if not event or self._send(event, self._type) != _NS_LEFT_MOUSE_DOWN:
+            return False, 0
+        clicks = self._send(event, self._clicks)
+        at = QCursor.pos()
+        edges = resizer.edges_near(at)
+        if self._debug:
+            print(
+                f"forge edges: click {clicks} at {at.x()},{at.y()} edges {edges}", file=sys.stderr
+            )
+        if clicks == 2 and edges != Qt.Edge(0):
+            QTimer.singleShot(0, lambda: resizer.expand(edges))
+            return True, 0  # macOS would start resizing instead
+        return False, 0
+
+
 class EdgeResizer(QObject):
     """Lets a frameless window be resized from its edges (Linux)."""
 
@@ -550,6 +626,43 @@ class EdgeResizer(QObject):
         self._resize_edges = Qt.Edge(0)
         self._press_pos = QPoint()
         self._start_geometry = QRect()
+        # The last press on an edge (time in ms, position, edges): a second press
+        # soon after on the same edge is a double-click. Detected here, because
+        # Qt does not always deliver a double-click event once the first press
+        # was taken for resizing (macOS).
+        self._last_press: tuple[int, QPoint, Qt.Edge] | None = None
+        self._clock: Callable[[], int] = lambda: int(time.monotonic() * 1000)
+        self._mac_clicks: _MacEdgeClicks | None = None
+        app = QApplication.instance()
+        if IS_MAC and app is not None:
+            clicks = _MacEdgeClicks(self)
+            app.installNativeEventFilter(clicks)
+            self.destroyed.connect(lambda: app.removeNativeEventFilter(clicks))
+            self._mac_clicks = clicks
+
+    def edges_near(self, global_pos: QPoint) -> Qt.Edge:
+        """The edges at ``global_pos`` when it is on (or just outside) this
+        window's border and no other window of Forge is in the way."""
+        w = self._window
+        if not w.isVisible() or w.isMinimized() or w.isMaximized() or w.isFullScreen():
+            return Qt.Edge(0)
+        reach = RESIZE_MARGIN
+        if not w.frameGeometry().adjusted(-reach, -reach, reach, reach).contains(global_pos):
+            return Qt.Edge(0)
+        top = QApplication.topLevelAt(global_pos)
+        if top is not None and top is not w:
+            return Qt.Edge(0)
+        pos = w.mapFromGlobal(global_pos)
+        edges = Qt.Edge(0)
+        if abs(pos.x()) <= reach:
+            edges |= Qt.Edge.LeftEdge
+        elif abs(pos.x() - w.width()) <= reach:
+            edges |= Qt.Edge.RightEdge
+        if abs(pos.y()) <= reach:
+            edges |= Qt.Edge.TopEdge
+        elif abs(pos.y() - w.height()) <= reach:
+            edges |= Qt.Edge.BottomEdge
+        return edges
 
     def _edges(self, global_pos: QPoint) -> Qt.Edge:
         w = self._window
@@ -592,6 +705,7 @@ class EdgeResizer(QObject):
             edges = self._edges(event.globalPosition().toPoint())
             if event.button() == Qt.MouseButton.LeftButton and edges != Qt.Edge(0):
                 self._resize_edges = Qt.Edge(0)
+                self._last_press = None
                 self.expand(edges)
                 return True
         elif event.type() == QEvent.Type.MouseButtonPress and isinstance(event, QMouseEvent):
@@ -599,6 +713,10 @@ class EdgeResizer(QObject):
                 global_pos = event.globalPosition().toPoint()
                 edges = self._edges(global_pos)
                 handle = self._window.windowHandle()
+                if edges != Qt.Edge(0) and self._is_double_press(global_pos, edges):
+                    self._resize_edges = Qt.Edge(0)
+                    self.expand(edges)
+                    return True
                 if edges != Qt.Edge(0):
                     if handle is not None and not IS_MAC and handle.startSystemResize(edges):
                         self._update_cursor(Qt.Edge(0))
@@ -613,6 +731,20 @@ class EdgeResizer(QObject):
             return True
         elif event.type() == QEvent.Type.Leave and obj is self._window:
             self._update_cursor(Qt.Edge(0))
+        return False
+
+    def _is_double_press(self, global_pos: QPoint, edges: Qt.Edge) -> bool:
+        now = self._clock()
+        last = self._last_press
+        self._last_press = (now, QPoint(global_pos), edges)
+        if last is None:
+            return False
+        then, where, last_edges = last
+        interval = QApplication.doubleClickInterval()
+        close = (global_pos - where).manhattanLength() <= 8
+        if 0 <= now - then <= interval and close and last_edges == edges:
+            self._last_press = None
+            return True
         return False
 
     def expand(self, edges: Qt.Edge) -> None:

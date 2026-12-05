@@ -92,7 +92,7 @@ _EDITABLE = {
 
 def _mark_lines(state: StateCore) -> None:
     """``data-line="start-end"`` (source lines, end exclusive) on blocks, so
-    the preview knows which lines a double-clicked block came from."""
+    the preview knows which lines a clicked block came from (editing in place)."""
     for token in state.tokens:
         if token.map is None:
             continue
@@ -227,6 +227,14 @@ def rich_css(theme: Theme, code_font: str, ui_font: str) -> str:
     .mermaid-error {{ color: {c.text_muted}; border-color: {c.syntax.string}; }}
     .footnotes {{ color: {c.text_muted}; font-size: 0.9em; }}
     ::selection {{ background: {c.selection}; }}
+    .forge-raw {{ white-space: pre-wrap; outline: none; caret-color: {c.accent};
+                  word-break: break-word; }}
+    .forge-raw .md-mark {{ opacity: 0.42; }}
+    .forge-raw-mono {{ background: {c.elevated_bg}; padding: 12px 14px; border-radius: 8px;
+                       border: 1px solid {c.border}; }}
+    .forge-raw-quote {{ padding: 0 1em; border-left: 3px solid {c.border_strong}; }}
+    li.forge-raw-item {{ list-style: none; }}
+    #content > [data-line], #content li[data-line] {{ cursor: text; }}
     ::-webkit-scrollbar {{ width: 12px; height: 12px; background: {c.editor_bg}; }}
     ::-webkit-scrollbar-thumb {{ background: {c.scroll_handle}; border-radius: 6px;
                                  border: 3px solid {c.editor_bg}; min-height: 32px; }}
@@ -259,3 +267,12 @@ def mermaid_config(theme: Theme) -> dict[str, Any]:
             "fontFamily": "inherit",
         },
     }
+
+
+def toggle_task(line: str) -> str:
+    """``- [ ] task`` <-> ``- [x] task`` (also ``*``, ``+`` and numbered items)."""
+    for empty, done in (("[ ]", "[x]"), ("[x]", "[ ]"), ("[X]", "[ ]")):
+        marker = line.find(empty)
+        if marker >= 0 and not line[:marker].strip(" \t-*+0123456789.)"):
+            return line[:marker] + done + line[marker + 3 :]
+    return line

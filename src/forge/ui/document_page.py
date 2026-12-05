@@ -3,16 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial
 from pathlib import Path
 
-from PyQt6.QtCore import QRect, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QSplitter, QVBoxLayout, QWidget
 
 from forge.core.jsonpos import find_offset, line_and_column
 from forge.themes.theme import Theme
-from forge.ui.block_editor import BlockEditor, source_range, toggle_task
 from forge.ui.document_tab import DocumentTab
 from forge.ui.document_toolbar import (
     PREVIEW,
@@ -22,6 +19,7 @@ from forge.ui.document_toolbar import (
     DocumentToolbar,
     ToolItem,
 )
+from forge.ui.markdown_render import toggle_task
 from forge.ui.previews import MAX_PREVIEW_CHARS, PREVIEW_LANGUAGES, Preview, create_preview
 from forge.widgets.json_tree import JsonTree
 
@@ -91,6 +89,12 @@ class DocumentPage(QWidget):
         self.save_first: Callable[[], Path | None] | None = None
         self._opened_as = ""
         self._applying = False
+        # Typing in the Markdown preview: one undo step per burst.
+        self._typing = False
+        self._typing_timer = QTimer(self)
+        self._typing_timer.setSingleShot(True)
+        self._typing_timer.setInterval(700)
+        self._typing_timer.timeout.connect(self._end_typing)
         self._open_as_preview()
 
     def _open_as_preview(self) -> None:
@@ -150,7 +154,8 @@ class DocumentPage(QWidget):
         if self.preview is not None:
             self.splitter.addWidget(self.preview)
             self.preview.scrolled.connect(self._preview_scrolled)
-            self.preview.edit_requested.connect(self.edit_block)
+            self.preview.lines_edited.connect(self.apply_lines)
+            self.preview.refresh_requested.connect(self.refresh)
             self.preview.task_toggled.connect(self.toggle_task)
             self.preview.text_edited.connect(self.apply_text)
             self.preview.undo_requested.connect(self._undo)
@@ -172,37 +177,52 @@ class DocumentPage(QWidget):
         return "\r\n" if "\r\n" in text else "\n"
 
     def _replace_lines(self, start: int, end: int, new: list[str]) -> None:
-        """Lines start..end (end exclusive) become ``new``: one undo step."""
+        """Lines start..end (end exclusive) become ``new``: one undo step.
+        With start == end the lines are inserted there (also at the end)."""
         editor = self.editor
-        first = int(editor.SendScintilla(editor.SCI_POSITIONFROMLINE, start))
-        last_line = end - 1
-        stop = int(editor.SendScintilla(editor.SCI_GETLINEENDPOSITION, last_line))
+        eol = self._eol()
+        count = int(editor.lines())
+        data_text = eol.join(new)
+        if start < end:
+            first = int(editor.SendScintilla(editor.SCI_POSITIONFROMLINE, start))
+            stop = int(editor.SendScintilla(editor.SCI_GETLINEENDPOSITION, min(end, count) - 1))
+        elif start < count:
+            first = stop = int(editor.SendScintilla(editor.SCI_POSITIONFROMLINE, start))
+            data_text += eol
+        else:
+            first = stop = int(editor.length())
+            data_text = eol + data_text
+        data = data_text.encode("utf-8")
         editor.beginUndoAction()
         try:
             editor.SendScintilla(editor.SCI_SETTARGETRANGE, first, stop)
-            data = self._eol().join(new).encode("utf-8")
             editor.SendScintilla(editor.SCI_REPLACETARGET, len(data), data)
         finally:
             editor.endUndoAction()
 
-    def edit_block(self, start: int, end: int, rect: QRect) -> None:
-        """Open the source of a double-clicked preview block right over it."""
-        if self.preview is None or self.editor.isReadOnly():
+    def apply_lines(self, start: int, end: int, text: str, typing: bool) -> None:
+        """Markdown typed in the preview. Typing is merged into one undo step
+        until a pause or anything else happens."""
+        if self.editor.isReadOnly():
+            self.refresh()  # put the preview back as it was
             return
-        lines = self._lines()
-        start, end = source_range(lines, start, end)
-        if start >= end:
-            return
-        text = "\n".join(lines[start:end])
-        font = QFont(self.editor.font())
-        BlockEditor(self.preview, text, rect, partial(self._apply_block, start, end, text), font)
+        if not typing:
+            self._end_typing()
+        elif not self._typing:
+            self.editor.beginUndoAction()
+            self._typing = True
+        self._replace_lines(start, end, text.split("\n"))
+        if typing:
+            self._typing_timer.start()
+        written = getattr(self.preview, "written", None)
+        if callable(written):
+            written(str(self.editor.text()))
 
-    def _apply_block(self, start: int, end: int, old: str, new: str) -> None:
-        if new == old:
-            return
-        if self._lines()[start:end] != old.split("\n"):
-            return  # the document changed meanwhile: leave it alone
-        self._replace_lines(start, end, new.split("\n"))
+    def _end_typing(self) -> None:
+        self._typing_timer.stop()
+        if self._typing:
+            self._typing = False
+            self.editor.endUndoAction()
 
     def apply_text(self, text: str) -> None:
         """The preview changed the document (the mind map): one undo step."""
@@ -227,6 +247,7 @@ class DocumentPage(QWidget):
             written(str(editor.text()))
 
     def _undo(self, redo: bool) -> None:
+        self._end_typing()
         if redo:
             self.editor.redo()
         else:

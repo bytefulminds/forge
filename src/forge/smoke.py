@@ -104,8 +104,9 @@ def _check_resources() -> str:
     lucide = [p for p in icons.joinpath("lucide").iterdir() if p.name.endswith(".svg")]
     if len(lucide) < 10:
         raise FileNotFoundError(f"only {len(lucide)} Lucide icons")
-    if not resources.files("forge.resources.web").joinpath("mermaid.min.js").is_file():
-        raise FileNotFoundError("mermaid.min.js")
+    for name in ("mermaid.min.js", "edit.js"):
+        if not resources.files("forge.resources.web").joinpath(name).is_file():
+            raise FileNotFoundError(name)
     from forge.i18n.catalog import LANGUAGES, SOURCE_LANGUAGE, load_catalog
 
     for language in LANGUAGES:

@@ -318,16 +318,30 @@ block) that copies the code without the fences.
 For safety, HTML inside a Markdown file is shown as text and never runs. Links open in
 your browser. Images from the internet are not loaded; images next to the file are.
 
-### Editing in the preview
+### Typing in the preview
 
-With the full preview, you can edit without going back to the text:
+With the full preview you can write without going back to the text, as in Obsidian or
+Apple Notes:
 
-- **Double-click** a paragraph, heading, list item, quote, table or code block. Its
-  Markdown opens right there in a small editor. `Ctrl+Enter` (`Cmd+Enter` on macOS), or
-  clicking elsewhere, applies the change; `Esc` cancels.
-- **Tick a task** (`- [ ]`) in the preview and Forge ticks it in the text.
+- **Click** a paragraph, heading, list item, quote, table or code block and type. The
+  block shows its Markdown in place, with the marks (`#`, `**`, `-`, link addresses)
+  dimmed; click elsewhere or press `Esc` and it is shown formatted again.
+- **Enter** starts a new paragraph, or the next item in a list (with a fresh `[ ]` box in
+  a checklist). Enter on an empty item ends the list. `Shift+Enter` is a line break
+  inside the block. In code blocks Enter keeps the indentation.
+- **Backspace** at the start of a block removes its mark (a heading's `#`, a list's `-`),
+  or joins it to the block above.
+- **Arrow keys** move on to the block above or below at its edges. `Tab` and
+  `Shift+Tab` indent and outdent list items.
+- `Ctrl+B` (`Cmd+B`), `Ctrl+I`, `Ctrl+E` and `Ctrl+K` make text bold, italic, code or a
+  link; pressed again they remove it.
+- Click below the last block to add a paragraph at the end.
+- **Tick a task** box in the preview and Forge ticks it in the text.
 
-Each change is one undo step in the document.
+Only the lines of the block you change are written to the document, so the rest of the
+file is never reformatted. Typing is one undo step per burst; `Ctrl+Z` works in the
+preview as in the text. Links still open when you click them. The basic preview (without
+the browser engine) shows the document but cannot be edited.
 
 ### Pasting images
 
@@ -706,39 +720,69 @@ or starts Forge when it is not running. The same command works on every system.
 
 ## 17. Mind maps
 
-A mind map is a free canvas for ideas: drop them anywhere, connect what belongs together,
+A mind map is a free canvas of cards: drop ideas anywhere, connect what belongs together,
 close the file and carry on later. Nothing is laid out for you, unlike a flowchart.
 File > New Mind Map starts one; save it as a `.forgemap` file. Opening a `.forgemap` file
 shows the map.
 
-- **Add an idea:** double-click empty canvas and type. `Enter` keeps the text,
-  `Shift+Enter` starts a new line, `Esc` cancels. A new idea you leave empty disappears.
-- **Edit:** double-click an idea, or select it and press `Enter` or `F2`.
-- **Connect:** point at an idea and four dots appear around it. Drag a dot onto another
-  idea to connect them, or onto empty canvas for a new connected idea. `Tab` adds a
-  connected idea beside the selected one (also while typing, to keep going).
-  Connections have no direction.
-- **Move:** drag ideas wherever you like. Drag on empty canvas to select several. Arrow
-  keys nudge the selection (`Shift` for one pixel).
-- **Color:** keys `1` to `6` (no color, blue, green, yellow, red, purple), or the
-  right-click menu. Lines take the color of a colored idea.
-- **Link files, images and web pages:** drop files from your file manager onto the
-  canvas, or right-click an idea for *Link to File* or *Link to Web Address*. Images show
-  as a picture in the idea. Click the link line under an idea (or `Ctrl`+click the idea)
-  to open it: text files open in Forge, other files in their own app, web pages in your
-  browser. A link to a file that is gone shows in red.
-- **Paste:** a screenshot (saved in an `images` folder next to the map, as in
-  Markdown), files, a web address, or a list of lines, which become one idea per line.
-  Copy and paste ideas within or between maps; their connections come along.
-- **Delete** (or `Backspace`) removes the selected ideas or connections.
-- **Move around:** scroll (two fingers on a trackpad), or drag with the middle mouse button
-  or with `Space` held down. Zoom with `Ctrl`+scroll, a pinch, or `+` and `-`; `0` shows the
-  whole map.
-- **Undo and redo** work for every change, as in any document.
+**Cards.** The first line of a card is its title; the lines below are notes. Lines that
+start with `- [ ] ` are a checklist: click a box to tick it, and the card shows how many
+are done. A card links to a file, a picture (shown in the card) or a web page through
+the line at its bottom; click that line to open it. A link to a file that is gone shows
+in red.
 
-The file is readable JSON with one line per idea, so it works well in git and you can fix
-it by hand in the Text view. Links to files next to or below the map are stored relative to
-the map, so you can move the folder as a whole.
+**Capturing quickly.**
+
+| Key | With a card selected | While typing in a card |
+|---|---|---|
+| typing a letter | adds to the card | |
+| `Enter` | new card below it | keeps the text, starts the next card |
+| `Shift+Enter` | | new line in the card |
+| `Tab` | new connected card | keeps the text, starts a connected card |
+| `F2` or double-click | edit the card | |
+| `Ctrl+L` (`Cmd+L`) | add a checklist row | add a checklist row |
+| `Esc` | clear the selection | stop typing (the text is kept) |
+| `1` to `8` | color: none, blue, green, yellow, red, purple, orange, gray | |
+| arrow keys | select the nearest card that way | |
+| `Alt` + arrow keys | move the cards (`Shift` too: one pixel) | |
+| `Ctrl+D` | duplicate | |
+| `Delete` | remove the selected cards and lines | |
+
+In a checklist, Enter adds the next row, and Enter on an empty row ends it. Typing `[] `
+at the start of a line also makes a checklist row. Enter on an empty card stops, so
+Enter, Enter, Enter... captures a list of ideas, and an extra Enter ends it. With nothing
+selected, just start typing (or double-click the canvas) for a new card.
+
+**Connecting.** Point at the edge of a card: a dot follows the pointer along it. Press
+and drag from there onto another card to connect them, or onto empty canvas for a new
+connected card. The line leaves and arrives exactly where you put its ends, snapping to
+the middle and quarter points of a side (hold `Alt` to place it freely), and stays there
+when cards move. Select a line to see a dot at each end: drag one along its card, or onto
+another card. Lines have no direction unless you give them an arrow.
+
+**The toolbar** appears above the selection: colors for cards and lines, a checklist
+button for a card, and for lines dashed, arrow and *Reset where the line meets the
+cards*. The same choices are in the right-click menu. Without a color of its own, a line
+takes the color of a colored card it connects.
+
+**More.**
+
+- Drag a card to move it; drag on empty canvas to select several. `Alt`-drag copies
+  the cards. The handle at the bottom right of a selected card sets its width;
+  double-click the handle to let the card size itself again.
+- Drop files from your file manager onto the canvas to make cards linked to them.
+- Paste a screenshot (saved in an `images` folder next to the map, as in Markdown),
+  files, or text: every line becomes a card, indented lines connected to the line above
+  them, and `- [ ]` lines become checklist rows of the card above. Copy and paste cards
+  within or between maps; their lines come along.
+- Scroll (two fingers on a trackpad), or drag with the middle mouse button or with
+  `Space` held down, to move around. Zoom with `Ctrl`+scroll, a pinch, or `+` and `-`;
+  `0` shows the whole map.
+- Undo and redo work for every change, as in any document.
+
+The file is readable JSON with one line per card or line, so it works well in git and you
+can fix it by hand in the Text view. Links to files next to or below the map are stored
+relative to the map, so you can move the folder as a whole.
 
 ## 18. Preferences
 

@@ -85,4 +85,6 @@ MARK_COLORS: Final = {
     "yellow": ("#d29922", "#9a6700"),
     "red": ("#f85149", "#cf222e"),
     "purple": ("#a371f7", "#8250df"),
+    "orange": ("#f0883e", "#bc4c00"),
+    "gray": ("#8b949e", "#6e7781"),
 }

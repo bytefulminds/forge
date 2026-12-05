@@ -65,3 +65,40 @@ def test_links_are_relative_next_to_the_map(tmp_path: Path) -> None:
     assert mm.is_image("images/shot.PNG") and not mm.is_image("https://x.com/a.png")
     assert mm.link_label("https://docs.example.com/page") == "docs.example.com"
     assert mm.link_label("images/shot.png") == "shot.png"
+
+
+def test_version_2_fields_round_trip_and_old_maps_stay_version_1() -> None:
+    old = mm.MindMap([mm.Card("a"), mm.Card("b")], [mm.Line("a", "b")])
+    assert '"forgemap": 1' in mm.dump(old)
+    new = mm.MindMap(
+        [mm.Card("a", color="orange"), mm.Card("b", width=230)],
+        [mm.Line("a", "b", mm.Anchor("t", 0.25), mm.Anchor("l", 0.5), "red", True, True)],
+    )
+    text = mm.dump(new)
+    assert '"forgemap": 2' in text
+    assert '{"from": "a", "to": "b", "fa": ["t", 0.25], "ta": ["l", 0.5], "color": "red", ' in text
+    assert mm.parse(text) == new
+
+
+def test_bad_anchors_and_widths_fall_back() -> None:
+    text = """{"cards": [{"id": "a", "w": 5000}, {"id": "b", "w": "wide"}],
+      "lines": [{"from": "a", "to": "b", "fa": ["x", 0.5], "ta": ["l", 7], "color": "pink"}]}"""
+    mind_map = mm.parse(text)
+    assert [c.width for c in mind_map.cards] == [mm.MAX_WIDTH, 0.0]
+    line = mind_map.lines[0]
+    assert line.source_anchor is None and line.target_anchor == mm.Anchor("l", 1.0)
+    assert line.color == ""
+
+
+def test_card_text_title_notes_and_checklist() -> None:
+    title, rows = mm.split_text("Shop\nfor the weekend\n- [ ] milk\n  - [x] bread")
+    assert title == "Shop"
+    assert [(r.text, r.task, r.done) for r in rows] == [
+        ("for the weekend", False, False),
+        ("milk", True, False),
+        ("bread", True, True),
+    ]
+    assert mm.toggle_task("Shop\n- [ ] milk", 1) == "Shop\n- [x] milk"
+    assert mm.toggle_task("Shop\n  - [x] bread", 1) == "Shop\n  - [ ] bread"
+    assert mm.toggle_task("Shop\nnote", 1) == "Shop\nnote"
+    assert mm.progress("Shop\n- [x] a\n- [ ] b\nnote") == (1, 2)

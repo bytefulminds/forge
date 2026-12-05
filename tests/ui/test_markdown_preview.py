@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QGuiApplication
 from pytestqt.qtbot import QtBot
 
@@ -80,31 +80,29 @@ def test_blocks_carry_their_source_lines() -> None:
     assert '<li class="task-list-item enabled" data-line="5-6">' in body
 
 
-def test_edit_a_block_in_the_preview(qtbot: QtBot, tmp_path: Path) -> None:
-    from PyQt6.QtCore import QRect
-
-    from forge.ui.block_editor import BlockEditor
-
+def test_typing_in_the_preview_edits_lines_with_one_undo_step(qtbot: QtBot, tmp_path: Path) -> None:
     _window, tab, page = _page(qtbot, tmp_path)
-    page.edit_block(2, 5, QRect(20, 40, 400, 40))  # the range ends with a blank line
-    editor = page.preview.findChild(BlockEditor)
-    assert editor is not None
-    assert editor.edit.toPlainText() == "First paragraph\nsecond line"
-    editor.edit.setPlainText("A new first paragraph")
-    qtbot.keyClick(editor.edit, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
-    assert tab.text() == DOC.replace("First paragraph\nsecond line", "A new first paragraph")
-    tab.undo()  # one undo step
+    page.apply_lines(2, 4, "First paragraph\nsecond line!", True)
+    page.apply_lines(2, 4, "First paragraph\nsecond line!!", True)
+    page.apply_lines(0, 1, "# New title", False)  # anything else ends the typing step
+    assert tab.text().startswith("# New title\n\nFirst paragraph\nsecond line!!\n")
+    page._undo(False)
+    assert tab.text().startswith("# Title\n\nFirst paragraph\nsecond line!!\n")
+    page._undo(False)
     assert tab.text() == DOC
 
-    page.edit_block(0, 1, QRect(20, 10, 400, 30))
-    editor = next(e for e in page.preview.findChildren(BlockEditor) if e.isVisible())
-    editor.edit.setPlainText("# Changed")
-    qtbot.keyClick(editor.edit, Qt.Key.Key_Escape)
-    assert tab.text() == DOC  # Esc cancels
+
+def test_lines_can_be_inserted_anywhere(qtbot: QtBot, tmp_path: Path) -> None:
+    _window, tab, page = _page(qtbot, tmp_path)
+    count = len(DOC.split("\n"))
+    page.apply_lines(count, count, "\nAfter", False)  # past the end
+    assert tab.text() == DOC + "\n\nAfter"
+    page.apply_lines(1, 1, "Inserted", False)  # before line 1
+    assert tab.text().startswith("# Title\nInserted\n\nFirst")
 
 
 def test_ticking_a_task_in_the_preview(qtbot: QtBot, tmp_path: Path) -> None:
-    from forge.ui.block_editor import toggle_task
+    from forge.ui.markdown_render import toggle_task
 
     _window, tab, page = _page(qtbot, tmp_path)
     page.preview.task_toggled.emit(5)

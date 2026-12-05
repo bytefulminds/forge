@@ -253,10 +253,15 @@ QFrame#cronField[invalid="true"] QLabel#cronFieldMeaning {{ color: {c.error}; }}
 QTreeWidget#cronRuns, QTreeWidget#cronCheatSheet {{ background: {c.editor_bg}; }}
 QLabel#resultNote {{ color: {c.text_muted}; }}
 QLabel#toolError {{ color: {c.error}; }}
-QFrame#blockEditor {{
-    background: {c.elevated_bg}; border: 1px solid {c.accent}; border-radius: 6px;
+QFrame#mapToolbar {{
+    background: {c.elevated_bg}; border: 1px solid {c.border_strong}; border-radius: 10px;
 }}
-QPlainTextEdit#blockEditorText {{ background: {c.editor_bg}; border: none; color: {c.text}; }}
+QFrame#mapToolbar QToolButton {{
+    border: none; border-radius: 6px; padding: 3px; background: transparent;
+}}
+QFrame#mapToolbar QToolButton:hover {{ background: {c.hover_bg}; }}
+QFrame#mapToolbar QToolButton:checked {{ background: {c.menu_selected_bg}; }}
+QFrame#mapToolbarSeparator {{ background: {c.border}; }}
 QLineEdit#monoField {{ font-family: "JetBrains Mono"; font-size: 13px; padding: 5px 8px; }}
 QLineEdit#monoField[invalid="true"] {{ border-color: {c.error}; }}
 QLabel#paneTitle {{ color: {c.text_muted}; font-size: 12px; font-weight: 600; }}

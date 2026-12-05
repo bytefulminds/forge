@@ -1,16 +1,23 @@
-"""Mind maps (.forgemap): idea cards on a free canvas, with lines between them.
+"""Mind maps (.forgemap): cards on a free canvas, with lines between them.
 
-The file is plain, readable JSON, so it diffs well in git and can be fixed by
-hand in the text view::
+The file is plain, readable JSON, one card or line per line, so it diffs well in
+git and can be fixed by hand in the text view::
 
     {
-      "forgemap": 1,
+      "forgemap": 2,
       "cards": [
         {"id": "c1", "x": 0, "y": 0, "text": "Holiday", "color": "blue"},
-        {"id": "c2", "x": 260, "y": -60, "text": "Flights", "link": "notes/flights.md"}
+        {"id": "c2", "x": 260, "y": -60, "text": "Packing\n- [x] tickets\n- [ ] charger", "w": 220}
       ],
-      "lines": [{"from": "c1", "to": "c2"}]
+      "lines": [{"from": "c1", "to": "c2", "fa": ["r", 0.5], "ta": ["l", 0.5], "color": "green"}]
     }
+
+A card's text is its title (the first line), then notes and checklist rows
+(lines starting with "- [ ] " or "- [x] "). Keeping the checklist in the text
+means older Forge versions, which drop fields they do not know, keep it too.
+
+A line's ends are anchored where the user put them: a side (t, r, b, l) and a
+place along it from 0 to 1. Without an anchor Forge picks one, once.
 
 Links are kept relative to the map when they point next to or below it, so a
 folder with a map and its files can be moved or shared as a whole.
@@ -19,14 +26,28 @@ folder with a map and its files can be moved or shared as a whole.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 EXTENSION = ".forgemap"
-COLORS = ("default", "blue", "green", "yellow", "red", "purple")
+# Keys 1 to 8 pick these, in this order; the first six are those of version 1.
+COLORS = ("default", "blue", "green", "yellow", "red", "purple", "orange", "gray")
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg")
+SIDES = ("t", "r", "b", "l")
+MIN_WIDTH, MAX_WIDTH = 120, 640
+_TASK = re.compile(r"^([-*+]) \[( |x|X)\] ?(.*)$")
+
+
+@dataclass(frozen=True)
+class Anchor:
+    side: str  # t, r, b or l
+    t: float  # 0 at the left or top end of that side, 1 at the other
+
+    def to_json(self) -> list[object]:
+        return [self.side, round(self.t, 3)]
 
 
 @dataclass
@@ -37,12 +58,18 @@ class Card:
     text: str = ""
     color: str = "default"
     link: str = ""
+    width: float = 0.0  # 0: as wide as the text needs
 
 
 @dataclass
 class Line:
     source: str
     target: str
+    source_anchor: Anchor | None = None
+    target_anchor: Anchor | None = None
+    color: str = ""  # empty: the color of a colored card it connects
+    dashed: bool = False
+    arrow: bool = False  # an arrowhead at the target end
 
 
 @dataclass
@@ -66,7 +93,8 @@ class MapError(ValueError):
 
 
 def parse(text: str) -> MindMap:
-    """Read a map. Empty text is an empty map; unknown fields are ignored."""
+    """Read a map. Empty text is an empty map; unknown fields are ignored and
+    bad values fall back to their defaults."""
     if not text.strip():
         return MindMap()
     try:
@@ -84,15 +112,16 @@ def parse(text: str) -> MindMap:
         if card_id in seen:
             continue
         seen.add(card_id)
-        color = str(raw.get("color", "default"))
+        width = _number(raw.get("w"))
         cards.append(
             Card(
                 id=card_id,
                 x=_number(raw.get("x")),
                 y=_number(raw.get("y")),
                 text=str(raw.get("text", "")),
-                color=color if color in COLORS else "default",
+                color=_color(raw.get("color"), "default"),
                 link=str(raw.get("link", "")),
+                width=min(MAX_WIDTH, max(MIN_WIDTH, width)) if width > 0 else 0.0,
             )
         )
     lines: list[Line] = []
@@ -105,7 +134,17 @@ def parse(text: str) -> MindMap:
         if source == target or source not in seen or target not in seen or pair in pairs:
             continue
         pairs.add(pair)
-        lines.append(Line(source, target))
+        lines.append(
+            Line(
+                source,
+                target,
+                _anchor(raw.get("fa")),
+                _anchor(raw.get("ta")),
+                _color(raw.get("color"), ""),
+                raw.get("dash") is True,
+                raw.get("arrow") is True,
+            )
+        )
     return MindMap(cards, lines)
 
 
@@ -115,9 +154,24 @@ def _number(value: object) -> float:
     return float(value)
 
 
+def _color(value: object, fallback: str) -> str:
+    name = str(value) if value is not None else ""
+    return name if name in COLORS and name != "default" else fallback
+
+
+def _anchor(value: object) -> Anchor | None:
+    """An anchor from [side, t]; anything else means automatic."""
+    if not isinstance(value, list) or len(value) != 2 or value[0] not in SIDES:
+        return None
+    if isinstance(value[1], bool) or not isinstance(value[1], int | float):
+        return None
+    return Anchor(str(value[0]), min(1.0, max(0.0, float(value[1]))))
+
+
 def dump(mind_map: MindMap) -> str:
     """The file text: one card or line per line, stable, ends with a newline."""
     cards = []
+    new_fields = False
     for card in mind_map.cards:
         item: dict[str, object] = {"id": card.id, "x": round(card.x), "y": round(card.y)}
         item["text"] = card.text
@@ -125,18 +179,82 @@ def dump(mind_map: MindMap) -> str:
             item["color"] = card.color
         if card.link:
             item["link"] = card.link
+        if card.width:
+            item["w"] = round(card.width)
+            new_fields = True
+        if card.color in COLORS[6:]:
+            new_fields = True
         cards.append(json.dumps(item, ensure_ascii=False))
-    lines = [
-        json.dumps({"from": line.source, "to": line.target}, ensure_ascii=False)
-        for line in mind_map.lines
-    ]
+    lines = []
+    for line in mind_map.lines:
+        entry: dict[str, object] = {"from": line.source, "to": line.target}
+        if line.source_anchor is not None:
+            entry["fa"] = line.source_anchor.to_json()
+        if line.target_anchor is not None:
+            entry["ta"] = line.target_anchor.to_json()
+        if line.color:
+            entry["color"] = line.color
+        if line.dashed:
+            entry["dash"] = True
+        if line.arrow:
+            entry["arrow"] = True
+        new_fields = new_fields or len(entry) > 2
+        lines.append(json.dumps(entry, ensure_ascii=False))
+    version = FORMAT_VERSION if new_fields else 1
     return (
         "{\n"
-        f'  "forgemap": {FORMAT_VERSION},\n'
+        f'  "forgemap": {version},\n'
         f'  "cards": [{_join(cards)}],\n'
         f'  "lines": [{_join(lines)}]\n'
         "}\n"
     )
+
+
+# Card text: title, notes and checklist rows
+
+
+@dataclass(frozen=True)
+class Row:
+    """One line of a card below its title: a note, or a checklist item."""
+
+    index: int  # line number in the card text
+    text: str
+    task: bool = False
+    done: bool = False
+
+
+def split_text(text: str) -> tuple[str, list[Row]]:
+    """The title and the rows below it."""
+    lines = text.split("\n")
+    rows = []
+    for index, line in enumerate(lines[1:], start=1):
+        match = _TASK.match(line.strip())
+        if match:
+            rows.append(Row(index, match.group(3), True, match.group(2) != " "))
+        else:
+            rows.append(Row(index, line))
+    return lines[0], rows
+
+
+def toggle_task(text: str, index: int) -> str:
+    """``text`` with the checklist item on line ``index`` ticked or unticked."""
+    lines = text.split("\n")
+    if not 0 < index < len(lines):
+        return text
+    line = lines[index]
+    match = _TASK.match(line.strip())
+    if match is None:
+        return text
+    mark = " " if match.group(2) != " " else "x"
+    start = line.index("[")
+    lines[index] = line[: start + 1] + mark + line[start + 2 :]
+    return "\n".join(lines)
+
+
+def progress(text: str) -> tuple[int, int]:
+    """Ticked and total checklist items."""
+    tasks = [row for row in split_text(text)[1] if row.task]
+    return sum(row.done for row in tasks), len(tasks)
 
 
 def _join(items: list[str]) -> str:

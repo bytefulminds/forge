@@ -45,8 +45,8 @@ block has a copy button. The toolbar has buttons for bold, headings, lists, link
 footnotes, code blocks and tables, lines up a messy table and keeps a table of contents up
 to date.
 
-Double-click a paragraph, list or table in the preview to edit its Markdown right there,
-and tick tasks in the preview. Paste a screenshot and Forge saves it in an `images` folder
+Type straight in the preview, as in Obsidian or Apple Notes: click a block and it shows its
+Markdown in place, and only the lines you change are written to the file. Paste a screenshot and Forge saves it in an `images` folder
 next to the document and links it.
 
 Draw a flowchart with the mouse: add boxes, drag arrows between them, and Forge writes the
@@ -56,11 +56,12 @@ Mermaid code for you. Flowcharts you wrote by hand open in the same editor.
 
 ### Mind maps for loose ideas
 
-Dump ideas on a canvas, drag them around, connect what belongs together and pick up where
-you left off next time. Ideas can link to files, pictures and web pages; drop files on the
-map or paste a screenshot. A `.forgemap` file is readable JSON, so it sits well in git.
+Dump ideas on a canvas as cards with notes and checklists, connect what belongs together
+and pick up where you left off next time. Capture by keyboard (just type, Enter for the
+next card, Tab for a connected one), color cards and lines, and link files, pictures and
+web pages. A `.forgemap` file is readable JSON, so it sits well in git.
 
-![A mind map with colored ideas, a picture and links to files, one idea being typed](docs/images/forge-mindmap.png)
+![A mind map with colored cards, a checklist, a picture, links to files and the toolbar above a selected card](docs/images/forge-mindmap.png)
 
 ### JSON: format, validate, explore
 

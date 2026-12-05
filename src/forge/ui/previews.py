@@ -8,7 +8,7 @@ import logging
 import os
 from pathlib import Path
 
-from PyQt6.QtCore import QAbstractTableModel, QModelIndex, QObject, QRect, Qt, QUrl, pyqtSignal
+from PyQt6.QtCore import QAbstractTableModel, QModelIndex, QObject, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -40,9 +40,11 @@ class Preview(QStackedWidget):
     # The user scrolled the preview: position from 0.0 (top) to 1.0 (bottom),
     # so the editor can follow (split view).
     scrolled = pyqtSignal(float)
-    # Markdown: a block was double-clicked to edit source lines start..end
-    # (end exclusive), shown at the rect (preview coordinates).
-    edit_requested = pyqtSignal(int, int, QRect)
+    # Markdown typed in the preview: source lines start..end (end exclusive)
+    # become the text; True while typing (merged into one undo step).
+    lines_edited = pyqtSignal(int, int, str, bool)
+    # The preview needs to be rendered again now (after leaving a block).
+    refresh_requested = pyqtSignal()
     # Markdown: the task box on this source line was ticked or cleared.
     task_toggled = pyqtSignal(int)
     # Previews that edit the document (the mind map): the new document text.

@@ -8,14 +8,22 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
 
 ### Added
 
-- Mind maps (File > New Mind Map, `.forgemap` files): drop ideas anywhere on a canvas,
-  drag them around and connect them by dragging a dot onto another idea, or onto empty
-  canvas for a new connected one. `Tab` adds a connected idea, keys `1` to `6` color the
-  selection. Ideas can link to files, pictures (shown in the idea) and web pages: drop
-  files on the map, paste a screenshot or a list, or use the right-click menu. The file is
-  readable JSON, so saving, undo and git work as for any document.
-- Markdown: edit in the preview. Double-click a paragraph, heading, list item, table or
-  code block to edit its Markdown in place, and tick task boxes in the preview.
+- Mind maps (File > New Mind Map, `.forgemap` files): a free canvas of cards for
+  dumping and connecting ideas, alone or in a meeting.
+  - Cards have a title, notes and a checklist with clickable boxes, eight colors, and a
+    link to a file, picture (shown in the card) or web page.
+  - Capture by keyboard: just type for a card, `Enter` for the next one, `Tab` for a
+    connected one, `Ctrl+L` for a checklist row, arrow keys to move between cards.
+  - Lines start and end exactly where you draw them on a card's edge and stay there;
+    give them their own color, a dashed style or an arrow, and drag their ends to move
+    them.
+  - A small toolbar above the selection; drop files, paste screenshots, lists and
+    indented outlines (as connected cards); duplicate and Alt-drag to copy.
+  - The file is readable JSON, so saving, undo and git work as for any document.
+- Markdown: type in the preview, as in Obsidian or Apple Notes. Click a block and it shows
+  its Markdown in place, marks dimmed; Enter continues paragraphs and lists, the arrow
+  keys move between blocks, `Ctrl+B`/`I`/`E`/`K` format. Only the edited lines change in
+  the file. Task boxes can be ticked in the preview.
 - Markdown: paste an image (a screenshot, the Snipping Tool's result) and Forge saves it
   as PNG in an `images` folder next to the document and links it. The Snipping Tool has
   an *Insert in ...* button for the open Markdown document or mind map.
@@ -30,8 +38,8 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
 ### Fixed
 
 - macOS: double-clicking the title bar zooms the window again (or minimizes it, as set in
-  System Settings), and double-clicking a window edge stretches it to the edge of the
-  screen. On Windows a double-click on the top or bottom edge stretches the window to the
+  System Settings), and double-clicking a window edge or corner stretches it to the edge
+  of the screen. On Windows a double-click on the top or bottom edge stretches the window to the
   full height.
 
 ## [0.3.0] - 2026-11-16
