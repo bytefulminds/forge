@@ -115,7 +115,7 @@ def inline_html(text: str, theme: Theme) -> str:
         if kind == "code":
             code_bg = QColor(theme.text_muted)
             out.append(
-                f'<span style="font-family: Menlo, Consolas, monospace; '
+                f"<span style=\"font-family: 'JetBrains Mono'; "
                 f'background-color: rgba({code_bg.red()},{code_bg.green()},{code_bg.blue()},0.18)">'
                 f"{html.escape(inner)}</span>"
             )

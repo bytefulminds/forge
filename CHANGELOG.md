@@ -61,6 +61,8 @@ this file by `scripts/release_notes.py`, so every release needs a section here.
   System Settings), and double-clicking a window edge or corner stretches it to the edge
   of the screen. On Windows a double-click on the top or bottom edge stretches the window
   to the full height.
+- macOS: no more "missing font family Courier" message in the log; code is colored with
+  the bundled JetBrains Mono from the start, which also saves a slow font lookup.
 
 ## [0.3.0] - 2026-11-16
 
