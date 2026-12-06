@@ -165,7 +165,9 @@ def test_mac_edge_double_click_is_caught_before_macos_resizes(
     window = QWidget()
     qtbot.addWidget(window)
     resizer = title_bar.EdgeResizer(window)
-    clicks = title_bar._MacEdgeClicks(resizer)
+    clicks = title_bar._MacEdgeClicks()
+    assert clicks.nativeEventFilter(b"mac_generic_NSEvent", 1234) == (False, 0)  # no windows
+    clicks.add(resizer)
     counts = {"type": 1, "clicks": 1}
     clicks._type, clicks._clicks = 11, 22
     clicks._send = lambda _event, selector: counts["type" if selector == 11 else "clicks"]
@@ -188,3 +190,33 @@ def test_mac_edge_double_click_is_caught_before_macos_resizes(
         Qt.Edge.TopEdge | Qt.Edge.RightEdge
     )
     assert resizer.edges_near(window.mapToGlobal(window.rect().center())) == Qt.Edge(0)
+
+
+def test_closed_windows_leave_no_mac_edge_filter_behind(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One shared filter for all windows, holding them weakly: a window that is
+    deleted drops out, nothing is called for it afterwards (a crash in CI)."""
+    from PyQt6.QtWidgets import QApplication, QWidget
+
+    from forge.ui import title_bar
+
+    monkeypatch.setattr(title_bar, "IS_MAC", True)
+    import weakref
+
+    windows = [QWidget() for _ in range(3)]
+    resizers = [weakref.ref(title_bar.EdgeResizer(window)) for window in windows]
+    shared = title_bar._MacEdgeClicks._shared
+    assert shared is not None and len(shared._resizers) >= 3
+    for window in windows:
+        window.deleteLater()
+    del windows, window
+    qtbot.wait(20)
+    QApplication.processEvents()
+    import gc
+
+    gc.collect()
+    for ref in resizers:
+        resizer = ref()
+        assert resizer is None or title_bar.sip.isdeleted(resizer)
+    assert shared._at_edge(title_bar.QCursor.pos()) == (None, title_bar.Qt.Edge(0))

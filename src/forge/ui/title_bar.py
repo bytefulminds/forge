@@ -16,6 +16,7 @@ import time
 import weakref
 from collections.abc import Callable
 
+from PyQt6 import sip
 from PyQt6.QtCore import (
     QAbstractNativeEventFilter,
     QByteArray,
@@ -564,14 +565,32 @@ class _MacEdgeClicks(QAbstractNativeEventFilter):
     so the clicks on an edge never reach Qt. Qt does show every NSEvent to
     native event filters first ("mac_generic_NSEvent"); this one catches the
     second click of a double-click on an edge. Set FORGE_DEBUG_EDGES=1 to see
-    what it gets."""
+    what it gets.
 
-    def __init__(self, resizer: EdgeResizer) -> None:
+    One filter serves every window: it is installed once and stays for the life
+    of the application, and it only holds weak references to the resizers, so a
+    window that closes never leaves a filter (or a callback) behind."""
+
+    _shared: _MacEdgeClicks | None = None
+
+    @classmethod
+    def watch(cls, resizer: EdgeResizer) -> None:
+        app = QApplication.instance()
+        if app is None:
+            return
+        if cls._shared is None:
+            cls._shared = cls()
+            app.installNativeEventFilter(cls._shared)
+        cls._shared.add(resizer)
+
+    def __init__(self) -> None:
         super().__init__()
-        self._resizer = weakref.ref(resizer)
+        self._resizers: weakref.WeakSet[EdgeResizer] = weakref.WeakSet()
         self._debug = bool(os.environ.get("FORGE_DEBUG_EDGES"))
         self._send: Callable[[int, int], int] | None = None
         self._type = self._clicks = 0
+        if sys.platform != "darwin":
+            return  # only macOS has NSEvents; elsewhere this filter stays idle
         try:
             import ctypes
             import ctypes.util
@@ -587,11 +606,23 @@ class _MacEdgeClicks(QAbstractNativeEventFilter):
             if self._debug:
                 print(f"forge edges: no Objective-C runtime ({exc})", file=sys.stderr)
 
+    def add(self, resizer: EdgeResizer) -> None:
+        self._resizers.add(resizer)
+
+    def _at_edge(self, at: QPoint) -> tuple[EdgeResizer | None, Qt.Edge]:
+        """The window whose edge is at ``at``, and which edges."""
+        for resizer in list(self._resizers):
+            if sip.isdeleted(resizer):
+                continue
+            edges = resizer.edges_near(at)
+            if edges != Qt.Edge(0):
+                return resizer, edges
+        return None, Qt.Edge(0)
+
     def nativeEventFilter(  # type: ignore[override]
         self, event_type: QByteArray | bytes | bytearray | memoryview | None, message: object
     ) -> tuple[bool, int]:
-        resizer = self._resizer()
-        if resizer is None or self._send is None or message is None:
+        if self._send is None or message is None or not self._resizers:
             return False, 0
         if isinstance(event_type, QByteArray):
             kind = event_type.data()
@@ -604,13 +635,13 @@ class _MacEdgeClicks(QAbstractNativeEventFilter):
             return False, 0
         clicks = self._send(event, self._clicks)
         at = QCursor.pos()
-        edges = resizer.edges_near(at)
+        resizer, edges = self._at_edge(at)
         if self._debug:
             print(
                 f"forge edges: click {clicks} at {at.x()},{at.y()} edges {edges}", file=sys.stderr
             )
-        if clicks == 2 and edges != Qt.Edge(0):
-            QTimer.singleShot(0, lambda: resizer.expand(edges))
+        if clicks == 2 and resizer is not None:
+            resizer.expand_soon(edges)
             return True, 0  # macOS would start resizing instead
         return False, 0
 
@@ -632,13 +663,15 @@ class EdgeResizer(QObject):
         # was taken for resizing (macOS).
         self._last_press: tuple[int, QPoint, Qt.Edge] | None = None
         self._clock: Callable[[], int] = lambda: int(time.monotonic() * 1000)
-        self._mac_clicks: _MacEdgeClicks | None = None
-        app = QApplication.instance()
-        if IS_MAC and app is not None:
-            clicks = _MacEdgeClicks(self)
-            app.installNativeEventFilter(clicks)
-            self.destroyed.connect(lambda: app.removeNativeEventFilter(clicks))
-            self._mac_clicks = clicks
+        # expand_soon(): a timer this resizer owns, not a free callback, so it
+        # can never fire for a window (or resizer) that is already gone.
+        self._pending_edges = Qt.Edge(0)
+        self._expand_timer = QTimer(self)
+        self._expand_timer.setSingleShot(True)
+        self._expand_timer.setInterval(0)
+        self._expand_timer.timeout.connect(self._expand_pending)
+        if IS_MAC:
+            _MacEdgeClicks.watch(self)
 
     def edges_near(self, global_pos: QPoint) -> Qt.Edge:
         """The edges at ``global_pos`` when it is on (or just outside) this
@@ -746,6 +779,16 @@ class EdgeResizer(QObject):
             self._last_press = None
             return True
         return False
+
+    def expand_soon(self, edges: Qt.Edge) -> None:
+        """Expand once the native event that asked for it has been handled."""
+        self._pending_edges = edges
+        self._expand_timer.start()
+
+    def _expand_pending(self) -> None:
+        edges, self._pending_edges = self._pending_edges, Qt.Edge(0)
+        if edges != Qt.Edge(0):
+            self.expand(edges)
 
     def expand(self, edges: Qt.Edge) -> None:
         """Double-click on an edge: macOS moves that edge (a corner: both) to
