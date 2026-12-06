@@ -266,6 +266,14 @@ QFrame#mapToolbar QToolButton {{
 QFrame#mapToolbar QToolButton:hover {{ background: {c.hover_bg}; }}
 QFrame#mapToolbar QToolButton:checked {{ background: {c.menu_selected_bg}; }}
 QFrame#mapToolbarSeparator {{ background: {c.border}; }}
+QFrame#mapIconPicker {{
+    background: {c.elevated_bg}; border: 1px solid {c.border_strong}; border-radius: 10px;
+}}
+QListView#mapIconGrid {{ background: transparent; border: none; }}
+QListView#mapIconGrid::item {{ border-radius: 6px; }}
+QListView#mapIconGrid::item:hover {{ background: {c.hover_bg}; }}
+QListView#mapIconGrid::item:selected {{ background: {c.menu_selected_bg}; }}
+QLabel#mapIconStatus {{ color: {c.text_muted}; font-size: 11px; }}
 QFrame#mapKeys {{
     background: {keys_bg}; border: 1px solid {c.border}; border-radius: 10px;
 }}

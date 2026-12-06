@@ -174,7 +174,8 @@ class AboutDialog(FramedDialog):
         built = QLabel(
             tr(
                 "Built with Python {python}, Qt {qt} and QScintilla {qsci}. Includes Inter and "
-                "JetBrains Mono (SIL Open Font License), Lucide icons (ISC) and Mermaid (MIT).",
+                "JetBrains Mono (SIL Open Font License), Lucide icons (ISC), Simple Icons logos "
+                "(CC0) and Mermaid (MIT).",
                 python=platform.python_version(),
                 qt=qVersion(),
                 qsci=_qscintilla_version(),

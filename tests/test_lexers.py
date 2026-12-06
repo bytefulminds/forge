@@ -50,3 +50,22 @@ def test_path_for_save(chosen: str, filter_selected: bool, expected: str) -> Non
 
 def test_plain_text_gets_txt() -> None:
     assert path_for_save(Path("/tmp/notes"), PLAIN_TEXT, True) == Path("/tmp/notes.txt")
+
+
+def test_lexers_never_ask_for_their_own_default_font(qtbot: object) -> None:
+    """A new QScintilla lexer asks for "Courier" on macOS, which is missing there and
+    makes Qt log a slow font alias lookup. Forge gives every lexer its code font."""
+    from forge.core.settings import EditorSettings
+    from forge.editor.forge_editor import ForgeEditor
+    from forge.themes.theme import get_theme
+    from forge.ui import code_highlight
+
+    editor = ForgeEditor(EditorSettings(), get_theme("dark"))
+    editor.set_language(language_by_id("python"))
+    code_highlight._lexers.clear()
+    assert code_highlight.highlight("SELECT 42 AS answer;\n", "sql")
+    lexers = [editor.lexer(), *code_highlight._lexers.values()]
+    for lexer in lexers:
+        assert lexer is not None
+        families = {lexer.font(style).family() for style in range(128) if lexer.description(style)}
+        assert families == {"JetBrains Mono"}, families

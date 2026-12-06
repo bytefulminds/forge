@@ -81,6 +81,9 @@ class UpdateSettings:
 class WindowSettings:
     # Base64 encoded QMainWindow.saveGeometry(); empty means "use the default size".
     geometry: str = ""
+    # The keys panel of mind maps folded into its "?": it stays that way, also
+    # after a restart, until it is opened again.
+    map_keys_folded: bool = False
 
 
 @dataclass

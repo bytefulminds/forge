@@ -14,6 +14,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from PyQt6.Qsci import QsciLexer, QsciScintilla
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QApplication
 
 from forge.editor.lexers import Language, all_languages, language_for_path, role_for_description
@@ -98,6 +99,11 @@ def _colour(code: str, language: Language) -> str:
     if lexer is None:
         assert language.lexer is not None
         lexer = language.lexer(editor)
+        # The bundled code font, not the lexer's own ("Courier", missing on macOS):
+        # the colors are what this is for, but Qt still looks the font up.
+        font = QFont("JetBrains Mono")
+        lexer.setDefaultFont(font)
+        lexer.setFont(font, -1)
         _lexers[language.id] = lexer
     editor.setLexer(lexer)
     editor.setText(code)

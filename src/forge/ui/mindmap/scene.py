@@ -388,6 +388,13 @@ class MapScene(QGraphicsScene):
             item.relayout()
         self.commit()
 
+    def set_icon(self, icon: str) -> None:
+        """Give the selected cards an icon ("" takes it away)."""
+        for item in self.selected_cards():
+            item.card.icon = icon
+            item.relayout()
+        self.commit()
+
     def change_size(self, steps: int) -> None:
         """Text a step bigger or smaller; the same steps back give the start size."""
         low, high = mm.SIZE_STEPS

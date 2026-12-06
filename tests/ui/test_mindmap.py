@@ -203,7 +203,15 @@ def test_files_and_outlines_become_cards(qtbot: QtBot, tmp_path: Path) -> None:
     image.save(str(picture))
     added = preview.canvas.add_files([picture, tmp_path / "notes.md"], QPointF(0, 300))
     assert [i.card.link for i in added] == ["shot.png", "notes.md"]
-    assert added[0].picture is not None
+    shot = added[0]
+    assert shot.picture is not None and shot._title is None
+    # A picture can have a title: the title goes above it, the description below.
+    shot.card.text = "Dashboard\nThe first version"
+    shot.relayout()
+    assert shot._title is not None and len(shot._texts) == 2
+    picture_top = shot._picture_at.y()
+    assert shot._title.at.y() < picture_top < shot._texts[1].at.y()
+    assert shot._divider is None  # the picture separates them already
 
     clipboard = QGuiApplication.clipboard()
     assert clipboard is not None
@@ -391,6 +399,19 @@ def test_the_keys_panel_follows_what_you_do(qtbot: QtBot, tmp_path: Path) -> Non
     assert keys.table.isVisibleTo(keys)
 
 
+def test_a_folded_keys_panel_stays_folded_after_a_restart(qtbot: QtBot, tmp_path: Path) -> None:
+    from forge.ui.mindmap.keys import KeyPanel
+
+    settings = Settings()
+    settings.window.map_keys_folded = True
+    window = MainWindow(settings)
+    qtbot.addWidget(window)
+    try:
+        assert KeyPanel.folded
+    finally:
+        KeyPanel.folded = False
+
+
 def test_the_keys_panel_folds_into_its_question_mark(qtbot: QtBot, tmp_path: Path) -> None:
     from forge.ui.mindmap.keys import KeyPanel
 
@@ -403,6 +424,7 @@ def test_the_keys_panel_folds_into_its_question_mark(qtbot: QtBot, tmp_path: Pat
     open_size = keys.size()
     bottom_left = keys.geometry().bottomLeft()
     toggle_at = keys.toggle.mapTo(keys, keys.toggle.rect().topLeft())
+    remembered = window.settings.window.map_keys_folded
     try:
         keys.minimize.click()
         assert keys.animating()
@@ -410,6 +432,7 @@ def test_the_keys_panel_folds_into_its_question_mark(qtbot: QtBot, tmp_path: Pat
         keys._animation.valueChanged.connect(lambda _v: sizes.append(keys.height()))
         qtbot.waitUntil(lambda: not keys.animating(), timeout=2_000)
         assert KeyPanel.folded
+        assert Settings.load().window.map_keys_folded  # also after a restart
         # It shrank step by step into the button, anchored at the bottom left.
         assert len(sizes) > 2 and sizes == sorted(sizes, reverse=True)
         assert keys.width() < open_size.width() / 4
@@ -423,8 +446,9 @@ def test_the_keys_panel_folds_into_its_question_mark(qtbot: QtBot, tmp_path: Pat
         assert keys.size() == open_size
         assert keys.geometry().bottomLeft() == bottom_left
         assert keys.table.isVisibleTo(keys)
+        assert not Settings.load().window.map_keys_folded
     finally:
-        KeyPanel.folded = False
+        KeyPanel.folded = remembered
 
 
 def test_images_in_an_unsaved_map_wait_and_follow_it(
@@ -698,3 +722,47 @@ def test_holding_space_to_move_around_makes_no_card(qtbot: QtBot, tmp_path: Path
         QApplication.sendEvent(canvas, press)
     assert canvas._space
     assert len(parsed(tab).cards) == 2 and preview.map_scene.editing_card() is None
+
+
+def test_cards_get_an_icon_from_the_picker(qtbot: QtBot, tmp_path: Path) -> None:
+    from forge.ui.mindmap.icon_picker import IconPicker
+
+    _window, tab, _page, preview = open_map(qtbot, tmp_path)
+    scene = preview.map_scene
+    root = scene.cards["c1"]
+    assert root._title is not None
+    title_x = root._title.at.x()
+    root.setSelected(True)
+    qtbot.waitUntil(lambda: preview.canvas.toolbar.isVisible(), timeout=2_000)
+    assert preview.canvas.toolbar.icon.isVisible()
+    preview.canvas.toolbar.icon.click()
+    picker = preview.canvas.findChild(IconPicker)
+    assert picker is not None and picker.model.rowCount() > 50  # the start page
+    picker.search.setText("postgres")
+    qtbot.keyClick(picker.search, Qt.Key.Key_Return)
+    assert parsed(tab).cards[0].icon == "brand:postgresql"
+    assert root._icon is not None and root._title is not None
+    icon_rect = root._icon[1]
+    assert root._title.at.x() > title_x  # the title moved over for the icon
+    assert icon_rect.right() < root._title.at.x()  # the icon is before the title
+    # Ctrl+I opens the picker again; "No icon" takes the icon away.
+    preview.canvas.setFocus()
+    qtbot.keyClick(preview.canvas, Qt.Key.Key_I, Qt.KeyboardModifier.ControlModifier)
+    picker = next(p for p in preview.canvas.findChildren(IconPicker) if p.isVisible())
+    assert picker.none.isEnabled()
+    picker.none.click()
+    assert parsed(tab).cards[0].icon == ""
+    assert scene.cards["c1"]._icon is None
+
+
+def test_brand_colors_give_way_when_they_would_vanish() -> None:
+    from forge.core import card_icons
+    from forge.ui.mindmap import card_icon
+
+    dark_card, text = QColor(40, 40, 46), QColor(230, 230, 230)
+    postgres = card_icons.catalog()["brand:postgresql"]
+    github = card_icons.catalog()["brand:github"]
+    database = card_icons.catalog()["lucide:database"]
+    assert card_icon.icon_color(postgres, text, dark_card).name().upper() == "#4169E1"
+    assert card_icon.icon_color(github, text, dark_card) == text  # near black on dark
+    assert card_icon.icon_color(database, text, dark_card) == text

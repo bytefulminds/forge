@@ -82,6 +82,7 @@ from forge.ui.goto_dialog import GoToLineDialog
 from forge.ui.icons import status_pixmap
 from forge.ui.language_picker import LanguageMenu
 from forge.ui.mindmap import empty_map_text
+from forge.ui.mindmap.keys import KeyPanel
 from forge.ui.mindmap.toolbar import color_names
 from forge.ui.notice_bar import Notice, NoticeBar
 from forge.ui.preferences import PreferencesDialog, theme_label
@@ -174,6 +175,8 @@ class MainWindow(QMainWindow):
     def __init__(self, settings: Settings, icon: QIcon | None = None) -> None:
         super().__init__()
         file_dialogs.use_native_dialogs = settings.general.native_file_dialogs
+        KeyPanel.folded = settings.window.map_keys_folded
+        KeyPanel.on_fold = self._map_keys_folded
         # Frameless everywhere: Forge draws its own title bar so it looks the
         # same on macOS, Linux and Windows.
         self._frameless = True
@@ -1559,6 +1562,11 @@ class MainWindow(QMainWindow):
             action.setIcon(dot_icon(QColor(markdown_render.inline_code(theme, color))))
             action.setChecked(color == chosen)
         self.status.set_code_color(QColor(markdown_render.inline_code(theme, chosen)))
+
+    def _map_keys_folded(self, folded: bool) -> None:
+        """The mind map keys panel was folded or opened: keep it that way."""
+        self.settings.window.map_keys_folded = folded
+        self.settings.save()
 
     def set_inline_code_color(self, color: str) -> None:
         """Color `inline code` in the Markdown previews ("" = the theme's color)."""

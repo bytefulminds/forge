@@ -407,6 +407,10 @@ class ForgeEditor(QsciScintilla):
         self._lexer = language.lexer(self) if use_lexer and language.lexer else None
         if isinstance(self._lexer, CsvLexer) and self._csv_delimiter:
             self._lexer.set_delimiter(self._csv_delimiter)
+        if self._lexer is not None:
+            # Before setLexer: a new lexer's own font is "Courier" on macOS, which
+            # does not exist there and costs Qt a slow font alias lookup.
+            style_lexer(self._lexer, self._theme, self.font_for_settings())
         self.setLexer(self._lexer)
         self._keyword_apis = None
         if self._lexer is not None:

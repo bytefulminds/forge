@@ -34,6 +34,7 @@ from forge.core import mindmap as mm
 from forge.i18n.translator import tr
 from forge.ui import image_paste
 from forge.ui.mindmap.board import BoardItem, LaneEditor
+from forge.ui.mindmap.icon_picker import IconPicker
 from forge.ui.mindmap.items import CardEditor, CardItem, LineItem, body_font
 from forge.ui.mindmap.keys import KeyPanel
 from forge.ui.mindmap.scene import MapScene
@@ -306,6 +307,7 @@ class MapView(QGraphicsView):
         return bool(command) and event.key() in (
             Qt.Key.Key_L,
             Qt.Key.Key_D,
+            Qt.Key.Key_I,
             Qt.Key.Key_0,
             Qt.Key.Key_Equal,
             Qt.Key.Key_Plus,
@@ -361,6 +363,8 @@ class MapView(QGraphicsView):
             scene.duplicate_selected()
         elif command and key == Qt.Key.Key_L and single:
             scene.add_task_row(single)
+        elif command and key == Qt.Key.Key_I and scene.selected_cards():
+            self.choose_icon()
         elif key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             scene.delete_selected()
         elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and single and shift:
@@ -565,6 +569,9 @@ class MapView(QGraphicsView):
             )
             menu.addAction(tr("Add a checklist row") + "\tCtrl+L", lambda: scene.add_task_row(item))
         self._colors(menu, "" if multiple else item.card.color)
+        menu.addAction(tr("Icon...") + "\tCtrl+I", lambda: self.choose_icon(QCursor.pos()))
+        if not multiple and item.card.icon:
+            menu.addAction(tr("Remove Icon"), lambda: scene.set_icon(""))
         if not multiple:
             menu.addSeparator()
             menu.addAction(tr("Link to File..."), lambda: self.choose_file(item))
@@ -639,6 +646,26 @@ class MapView(QGraphicsView):
         files = file_dialogs.get_open_files(self, tr("Link to File"), str(folder))
         if files and item.alive():
             scene.set_link(item, mm.link_for(Path(files[0]), scene.path))
+
+    def choose_icon(self, at: QPoint | None = None) -> IconPicker | None:
+        """Open the icon picker for the selected cards, under the toolbar's icon
+        button or at ``at`` (global)."""
+        scene = self.map_scene()
+        cards = scene.selected_cards()
+        if not cards:
+            return None
+        icons = {item.card.icon for item in cards}
+        current = icons.pop() if len(icons) == 1 else ""
+        picker = IconPicker(self, scene.theme, current, scene.set_icon)
+        if at is None:
+            button = self.toolbar.icon
+            if self.toolbar.isVisible() and button.isVisible():
+                at = button.mapToGlobal(QPoint(0, button.height() + 6))
+            else:
+                body = cards[0].scene_body()
+                at = self.mapToGlobal(self.mapFromScene(body.bottomLeft())) + QPoint(0, 8)
+        picker.open_at(at)
+        return picker
 
     def choose_web_link(self, item: CardItem) -> None:
         current = item.card.link if mm.is_web_link(item.card.link) else "https://"

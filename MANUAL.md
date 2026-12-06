@@ -748,13 +748,28 @@ checklist: click a box to tick it, and the card shows how many are done. Inside 
 `**bold**`, `*italic*`, `` `code` ``, `==highlight==` and `~~struck~~` are shown
 formatted; while typing, `Ctrl+B`, `Ctrl+I`, `Ctrl+E` and `Ctrl+H` (`Cmd` on macOS) or
 the toolbar put these marks around the selected text. A card links to a file, a picture (shown in the card) or a web page through
-the line at its bottom; click that line to open it. A link to a file that is gone shows
+the line at its bottom; click that line to open it. A picture card can have text too: the
+title goes above the picture and the description below it. A link to a file that is gone shows
 in red.
+
+**Icons.** Give a card an icon to see at a glance what it stands for: a database, a server,
+a user, or a product such as PostgreSQL, Docker or Facebook. Select one or more cards and
+press `Ctrl+I` (`Cmd+I`), click the shapes button in the toolbar, or choose *Icon...* in
+the right-click menu. Without a search the picker shows the icons maps use most (and the
+ones you picked recently); type to search all of them by name, tag or a short name such as
+`pg` or `k8s`, and `Enter` takes the first. The icon sits before the title and follows its
+alignment. Logos keep their brand color, unless that color would vanish on the card (a
+black logo on a dark card), then they take the text color like the other icons. *No icon*
+in the picker, or *Remove Icon* in the menu, takes it away. The icons come from
+[Lucide](https://lucide.dev) and the logos from [Simple Icons](https://simpleicons.org);
+both are in Forge, so they work offline. A few well-known logos are not in Simple Icons
+(Microsoft, Amazon Web Services, Slack and LinkedIn among them); use a generic icon for
+those.
 
 **Capturing quickly.** A panel in the bottom left corner always shows the keys for what
 you are doing (nothing selected, a card, a line, typing in a card). Click the minimize
 button in its top right corner (or its title) and it folds into its `?`; click the `?` to
-bring it back. It stays folded until you close Forge.
+bring it back. Forge remembers which way you left it, also after a restart.
 
 | Key | With a card selected | While typing in a card |
 |---|---|---|
@@ -763,6 +778,7 @@ bring it back. It stays folded until you close Forge.
 | `Shift+Enter` | new card below it | keeps the text, starts the next card |
 | `Tab` | new connected card | keeps the text, starts a connected card |
 | `Ctrl+L` (`Cmd+L`) | add a checklist row | add a checklist row |
+| `Ctrl+I` (`Cmd+I`) | choose an icon | italic |
 | `Esc` | clear the selection | stop typing (the text is kept) |
 | `0` to `7` | color: none, blue, green, yellow, red, purple, orange, gray | |
 | arrow keys | select the nearest card that way | |
@@ -789,7 +805,7 @@ ends, which turns arrows and a flowing line around. Lines have no direction unle
 give them an arrow.
 
 **The toolbar** appears above the selection, and stays while you type in a card: colors
-for cards and lines; for cards the alignment, the text size and a checklist row; while
+for cards and lines; for cards the alignment, the text size, a checklist row and an icon; while
 typing also bold, italic, code, highlight and strikethrough; and for lines: dashed, an arrow at the start or the end, a flowing
 line (dashes that run from the start to the end, to show a direction) and *Reset where
 the line meets the cards*. The same choices are in the right-click menu. Without a color of its own, a line

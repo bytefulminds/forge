@@ -1,0 +1,191 @@
+Simple Icons 16.39.0 (https://simpleicons.org) is released under CC0.
+Brand names and logos are trademarks of their owners; Forge shows them only to
+label things on a mind map, not to suggest any endorsement.
+
+These logos carry a license of their own:
+
+.NET (dotnet): CC0-1.0, https://github.com/dotnet/brand/blob/c7d0f51b8ec59531332d05fb27a5b758a7a3d689/logo/dotnet-logo.svg
+30 seconds of code (30secondsofcode): CC-BY-4.0, https://github.com/Chalarangelo/30-seconds-of-code/blob/44c0ba94857a7796026c6795c47e964126876d5a/logo/logo-resources/logo.svg
+AB Download Manager (abdownloadmanager): Apache-2.0, https://abdownloadmanager.com
+AIOHTTP (aiohttp): Apache-2.0, https://github.com/aio-libs/aiohttp/blob/fb5fe72b1bca3b899af579d376f5fe45745410e4/docs/aiohttp-plain.svg
+ActivityPub (activitypub): CC0-1.0, https://activitypub.rocks
+Ada (ada): CC0-1.0, https://ada-lang-io.github.io/ada-logo-editor/
+Airbrake (airbrake): Apache-2.0, https://github.com/airbrake/slate/blob/c116f2968bcf4dfda126511de0a2d0f0dc8b6a8e/source/images/logo.svg
+Ajv (ajv): MIT, https://github.com/ajv-validator/ajv/blob/95b15b683dfb60f63c5129b0426629b968d53af8/docs/.vuepress/public/img/ajv.svg
+Akaunting (akaunting): GPL-3.0-only, https://akaunting.com/logo
+Alacritty (alacritty): Apache-2.0, https://github.com/alacritty/alacritty/blob/6d8db6b9dfadd6164c4be7a053f25db8ef6b7998/extra/logo/alacritty-simple.svg
+Android (android): CC-BY-3.0, https://partnermarketinghub.withgoogle.com/brands/android/visual-identity/visual-identity/logo-lock-ups
+Angular (angular): CC-BY-4.0, https://angular.dev/press-kit
+Apache (apache): Apache-2.0, https://www.apache.org/foundation/press/kit
+Apache Airflow (apacheairflow): Apache-2.0, https://apache.org/logos
+Apache Ant (apacheant): Apache-2.0, https://apache.org/logos
+Apache Arrow (apachearrow): Apache-2.0, https://arrow.apache.org/visual_identity
+Apache Avro (apacheavro): Apache-2.0, https://apache.org/logos
+Apache Cassandra (apachecassandra): Apache-2.0, https://www.apache.org/logos
+Apache CloudStack (apachecloudstack): Apache-2.0, https://apache.org/logos
+Apache Cordova (apachecordova): Apache-2.0, https://cordova.apache.org/artwork
+Apache CouchDB (apachecouchdb): Apache-2.0, https://apache.org/logos
+Apache DolphinScheduler (apachedolphinscheduler): Apache-2.0, https://apache.org/logos
+Apache Doris (apachedoris): Apache-2.0, https://apache.org/logos
+Apache Druid (apachedruid): Apache-2.0, https://apache.org/logos
+Apache ECharts (apacheecharts): Apache-2.0, https://apache.org/logos
+Apache Flink (apacheflink): Apache-2.0, https://apache.org/logos
+Apache FreeMarker (apachefreemarker): Apache-2.0, https://www.apache.org/logos
+Apache Groovy (apachegroovy): Apache-2.0, https://apache.org/logos
+Apache Guacamole (apacheguacamole): Apache-2.0, https://apache.org/logos
+Apache HBase (apachehbase): Apache-2.0, https://apache.org/logos
+Apache Hadoop (apachehadoop): Apache-2.0, https://apache.org/logos
+Apache Hive (apachehive): Apache-2.0, https://apache.org/logos
+Apache JMeter (apachejmeter): Apache-2.0, https://apache.org/logos
+Apache Kafka (apachekafka): Apache-2.0, https://apache.org/logos
+Apache Kylin (apachekylin): Apache-2.0, https://apache.org/logos
+Apache Lucene (apachelucene): Apache-2.0, https://apache.org/logos
+Apache Maven (apachemaven): Apache-2.0, https://apache.org/logos
+Apache NetBeans IDE (apachenetbeanside): Apache-2.0, https://apache.org/logos
+Apache NiFi (apachenifi): Apache-2.0, https://apache.org/logos
+Apache OpenOffice (apacheopenoffice): Apache-2.0, https://apache.org/logos
+Apache PDFBox (apachepdfbox): Apache-2.0, https://apache.org/logos
+Apache Parquet (apacheparquet): Apache-2.0, https://apache.org/logos
+Apache Pulsar (apachepulsar): Apache-2.0, https://apache.org/logos
+Apache RocketMQ (apacherocketmq): Apache-2.0, https://apache.org/logos
+Apache Solr (apachesolr): Apache-2.0, https://apache.org/logos
+Apache Spark (apachespark): Apache-2.0, https://apache.org/logos
+Apache Storm (apachestorm): Apache-2.0, https://apache.org/logos
+Apache Superset (apachesuperset): Apache-2.0, https://apache.org/logos
+Apache Tomcat (apachetomcat): Apache-2.0, https://apache.org/logos
+AppManager (appmanager): GPL-3.0-or-later, https://github.com/muntashirakon/AppManager/blob/1a46b0296dae1bc2cf62beedba44ed3bb5e89243/arts/icon_v2/icon.svg
+Aspire (aspire): CC0-1.0, https://github.com/microsoft/aspire-brand/blob/f9eb464dec47870de23d55dd7b3c00d39122813d/logo/developer-tools/aspire-plain.svg
+Authelia (authelia): Apache-2.0, https://github.com/authelia/authelia/blob/8316cd4eb7a6f0778c8f480c61ad76a88416fc3a/docs/static/images/branding/logo.svg
+Backbone.js (backbonedotjs): MIT, https://commons.wikimedia.org/wiki/File:Backbone.js_logo.svg
+Bioconductor (bioconductor): CC-BY-SA-4.0, https://github.com/Bioconductor/BiocStickers/blob/2e3af2dd45ce43e18110c91b687ebcb996cffae9/Bioconductor/Bioconductor-note.svg
+Bootstrap (bootstrap): MIT, https://getbootstrap.com/docs/5.3/about/brand
+Browserslist (browserslist): MIT, https://github.com/browserslist/browsersl.ist/blob/067a07ccb0ed6e93b9a09746f0cc14ce04ee3fd1/client/public/logo.svg
+Canonical (canonical): CC-BY-SA-3.0, https://design.ubuntu.com/resources
+Cheerio (cheerio): MIT, https://github.com/cheeriojs/cheerio/blob/60b538772c34f2dd93e9c62e410b2751d0a69ff3/website/static/img/orange-c.svg
+Codeberg (codeberg): CC0-1.0, https://codeberg.org/Codeberg/Design/src/commit/ac514aa9aaa2457d4af3c3e13df3ab136d22a49a/logo/special/codeberg-logo_special_fake-transaprency.svg
+Conventional Commits (conventionalcommits): MIT, https://www.conventionalcommits.org
+Debian (debian): CC-BY-SA-3.0, https://www.debian.org/logos
+Deluge (deluge): GPL-3.0-only, https://github.com/deluge-torrent/deluge/blob/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a/deluge/ui/data/pixmaps/deluge.svg
+Deno (deno): MIT, https://github.com/denoland/docs/blob/5dee713844c7447f80acd4093caa9d350d80bf36/static/img/logo.svg
+Development Containers (developmentcontainers): CC-BY-4.0, https://github.com/microsoft/fluentui-system-icons/blob/3e1e525f4499a22d46039ef54e9b9a86b809bc66/assets/Cube/SVG/ic_fluent_cube_24_regular.svg
+Devuan (devuan): CC-BY-SA-4.0, https://git.devuan.org/devuan/documentation/src/commit/f4931e70e17f043c2824d591bba7c7f70ed583b6/art/graphics/logo/devuan-emblem.svg
+DiceBear (dicebear): CC-BY-SA-4.0, https://github.com/dicebear/brand/blob/f1471839b82900c1b6da4a606d28b319949ebfc9/src/icon.svg
+Dolibarr (dolibarr): CC-BY-SA-4.0, https://github.com/Dolibarr/dolibarr-foundation/blob/39f562651f88c4c4a4cd5754c18a7a2cd3dd5e59/logo-cliparts/dolibarr_256x256_color.svg
+Exercism (exercism): CC-BY-3.0, https://github.com/exercism/website-icons/blob/2ad12baa465acfaa74efc5da27a6a12f8b05e3d0/exercism/logo-icon.svg
+F-Droid (fdroid): CC-BY-SA-3.0, https://f-droid.org
+Flatpak (flatpak): CC-BY-3.0, https://flatpak.org/press
+Floorp (floorp): CC-BY-SA-4.0, https://github.com/Floorp-Projects/Floorp/discussions/1676#discussioncomment-12697472
+Fluentd (fluentd): Apache-2.0, https://docs.fluentd.org/quickstart/logo
+Forgejo (forgejo): CC-BY-SA-4.0, https://codeberg.org/forgejo/meta/raw/branch/readme/branding/logo/forgejo-monochrome.svg
+GIMP (gimp): CC-BY-SA-4.0, https://gitlab.gnome.org/GNOME/gimp-data/-/blob/e62f1905dcef7ec831ea6c052bb035eb37eaa69e/images/logo/gimp-logo-unicolor.svg
+GNU Bash (gnubash): MIT, https://github.com/odb/official-bash-logo/tree/61eff022f2dad3c7468f5deb4f06652d15f2c143
+GNU Emacs (gnuemacs): GPL-2.0-or-later, https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons/hicolor/scalable/apps/emacs.svg
+GNU Privacy Guard (gnuprivacyguard): GPL-3.0-or-later, https://git.gnupg.org/cgi-bin/gitweb.cgi?p=gnupg.git;a=tree;f=artwork/icons
+GNU social (gnusocial): CC0-1.0, https://www.gnu.org/graphics/social.html
+GTK (gtk): CC-BY-SA-3.0, https://commons.wikimedia.org/wiki/File:GTK_logo.svg
+Garuda Linux (garudalinux): GPL-3.0-only, https://gitlab.com/garuda-linux/themes-and-settings/artwork/garuda-icons/-/blob/aab26625fe01479ebc3a252103fca723baca9e88/usr/share/icons/garuda/distributor-logo-garuda-outline.svg
+Gentoo (gentoo): CC-BY-SA-2.5, https://wiki.gentoo.org/wiki/Project:Artwork/Artwork#Variations_of_the_.22g.22_logo
+Gin (gin): CC-BY-4.0, https://github.com/gin-gonic/logo/blob/eecb3150aa7ce5a77b97fd834276b2b6958eaa9d/wb.svg
+Git (git): CC-BY-3.0, https://git-scm.com/community/logos
+GitHub Copilot (githubcopilot): MIT, https://primer.style/foundations/icons/copilot-24
+Gleam (gleam): Apache-2.0, https://gleam.run
+Godot Engine (godotengine): CC-BY-4.0, https://godotengine.org/press
+Gradle Play Publisher (gradleplaypublisher): MIT, https://github.com/Triple-T/gradle-play-publisher/blob/df4eadf1ca6b5bad50e21be0b21816722ed50342/assets/logo.svg
+Greasy Fork (greasyfork): GPL-3.0-only, https://github.com/JasonBarnabe/greasyfork/blob/bfeb5f405e03fb32ebc86df7e11c83ca1cb79ddb/misc/logos/logo512.xcf
+Hashcat (hashcat): CC0-1.0, https://hashcat.net/s/i/hashcat-icon.png
+Have I Been Pwned (haveibeenpwned): BSD-3-Clause, https://github.com/HaveIBeenPwned/Branding/blob/d5a5d3c252a461c6c7e2ae60942fc80e50d2755d/Logos/Icon/Icon.svg
+IOTA (iota): CC-BY-SA-4.0, https://www.iota.org/connect/brand
+IPFS (ipfs): CC-BY-SA-3.0, https://github.com/ipfs-inactive/logo/tree/73169b495332415b174ac2f37ec27c4b2ee8da83
+Iconify (iconify): MIT, https://iconify.design
+Inkscape (inkscape): CC-BY-SA-3.0, https://inkscape.org/gallery/=inkscape-branding/inkscape-brand-assets/
+JHipster (jhipster): Apache-2.0, https://github.com/jhipster/jhipster-artwork/blob/1085d85ab6d819b9ef7f6cc710ec8a4977b95e90/logos/JHipster%20bowtie.svg
+Jabber (jabber): CC-BY-2.5, https://commons.wikimedia.org/wiki/File:Jabber-bulb.svg
+JavaScript (javascript): MIT, https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/js.svg
+Jekyll (jekyll): CC-BY-4.0, https://github.com/jekyll/brand/blob/8302ad3ecf045054a095020729a8d2cc7005faf8/jekyll-logo-black.svg
+Jenkins (jenkins): CC-BY-SA-3.0, https://get.jenkins.io/art/
+Kando (kando): CC-BY-4.0, https://github.com/kando-menu/design/blob/6506e2656f791b710b49a4774e7ebeaf419a1236/icons/source/blossom_tiny.svg
+KiCad (kicad): GPL-3.0-or-later, https://www.kicad.org/about/kicad/
+Kiwix (kiwix): CC-BY-SA-4.0, https://wiki.kiwix.org/wiki/Logo
+Liberapay (liberapay): CC0-1.0, https://en.liberapay.com/about/logos
+LibreOffice Base (libreofficebase): MPL-2.0, https://github.com/LibreOffice/help/blob/e3b1cce7dde7e964c7670dd24a167e750654685a/source/media/navigation/libo-base.svg
+LibreOffice Calc (libreofficecalc): MPL-2.0, https://github.com/LibreOffice/help/blob/02faeab6e7b014ca97a8c452e829af4522dadfc8/source/media/navigation/libo-calc.svg
+LibreOffice Draw (libreofficedraw): MPL-2.0, https://github.com/LibreOffice/help/blob/02faeab6e7b014ca97a8c452e829af4522dadfc8/source/media/navigation/libo-draw.svg
+LibreOffice Impress (libreofficeimpress): MPL-2.0, https://github.com/LibreOffice/help/blob/02faeab6e7b014ca97a8c452e829af4522dadfc8/source/media/navigation/libo-impress.svg
+LibreOffice Math (libreofficemath): MPL-2.0, https://github.com/LibreOffice/help/blob/02faeab6e7b014ca97a8c452e829af4522dadfc8/source/media/navigation/libo-math.svg
+LibreOffice Writer (libreofficewriter): MPL-2.0, https://github.com/LibreOffice/help/blob/02faeab6e7b014ca97a8c452e829af4522dadfc8/source/media/navigation/libo-writer.svg
+Lobsters (lobsters): BSD-3-Clause, https://github.com/lobsters/lobsters/blob/dcd56c1d3f7190e33a73b86b77e7feb2665ddc50/app/assets/images/logo-color.svg
+Luanti (luanti): CC-BY-SA-3.0, https://www.luanti.org/press
+MAAS (maas): CC-BY-SA-3.0, https://design.ubuntu.com/resources
+MX Linux (mxlinux): GPL-3.0-only, https://mxlinux.org/art/
+Mantine (mantine): MIT, https://github.com/mantinedev/mantine/blob/f2da0287bfcda19dcf7866f4d03a05d1ee7b49f7/docs/src/images/logo.svg
+Markdown (markdown): CC0-1.0, https://github.com/dcurtis/markdown-mark/tree/360a3657fef7f6ad0b303296a95ad52985caa0d3
+Material Design Icons (materialdesignicons): Apache-2.0, https://materialdesignicons.com/icon/vector-square
+Mercurial (mercurial): GPL-2.0-or-later, https://www.mercurial-scm.org/hg-logo/
+Minds (minds): CC-BY-SA-4.0, https://www.minds.com/branding
+Monero (monero): CC-BY-SA-4.0, https://www.getmonero.org/press-kit
+Monkeytype (monkeytype): GPL-3.0-only, https://github.com/monkeytypegame/monkeytype/blob/20a08d27ead851bbfd5ac557b4ea444ea8bddd79/frontend/static/html/top.html
+Nano Stores (nanostores): MIT, https://github.com/nanostores/nanostores/blob/7fb5cd871fa00f484ebc866fdf330b56cab2aa20/img/logo-auto.svg
+Neovim (neovim): CC-BY-SA-3.0, https://neovim.io
+NgRx (ngrx): CC-BY-4.0, https://ngrx.io
+NixOS (nixos): CC-BY-4.0, https://brand.nixos.org/logos/nixos-logomark-black-flat-minimal.svg
+OWASP Dependency-Check (dependencycheck): Apache-2.0, https://github.com/jeremylong/DependencyCheck/blob/8ee82149179c6faeca78727e57039e987c387e26/src/site/resources/images/logo.svg
+Omarchy (omarchy): MIT, https://omarchy.org
+Open Source Hardware (opensourcehardware): CC-BY-SA-4.0, https://www.oshwa.org/open-source-hardware-logo
+OpenBao (openbao): CC-BY-SA-4.0, https://github.com/openbao/artwork/blob/8f75904040f9ca4fcba2b7a46581ecee536315b5/black/openbao-single-black.svg
+OpenJDK (openjdk): BSD-3-Clause, https://hg.openjdk.java.net/duke/duke/file/ca00f100dafc/vector/Agent.svg
+OpenTelemetry (opentelemetry): CC-BY-4.0, https://cncf-branding.netlify.app/projects/opentelemetry/
+Oshkosh (oshkosh): CC-BY-SA-4.0, https://oshkoshdefense.com/media/photos/
+PHP (php): CC-BY-SA-4.0, https://php.net/download-logos.php
+Packagist (packagist): MIT, https://github.com/composer/packagist/issues/1147#issuecomment-747951608
+Pandoc (pandoc): CC-BY-SA-4.0, https://github.com/tarleb/pandoc-logo/blob/1c547bbfaefa7e842c67e617775a44bc2342db8e/pandoc.svg
+PeerTube (peertube): CC-BY-SA-4.0, https://joinpeertube.org
+Pelican (pelican): CC-BY-4.0, https://blog.getpelican.com/pages/gratitude.html
+Phosphor Icons (phosphoricons): MIT, https://phosphoricons.com
+PureScript (purescript): CC-BY-4.0, https://github.com/purescript/logo/tree/1e7a57affdaeaf88ff594c08bd2b5a78fe2ed13c
+QuickLook (quicklook): GPL-3.0-or-later, https://github.com/QL-Win/QuickLook/blob/f726841d99bbceafd5399e5777b4dba302bf1e51/QuickLook/Resources/app.svg
+R (r): CC-BY-SA-4.0, https://www.r-project.org/logo/
+ROOT (root): CC-BY-4.0, https://root.cern/assets/images/logos/svg/ROOT.svg
+Radiant Earth (radiantearth): CC-BY-4.0, https://radiant.earth
+Redmine (redmine): CC-BY-SA-2.5, https://www.redmine.org/projects/redmine/wiki/logo
+RocksDB (rocksdb): CC-BY-4.0, https://github.com/facebook/rocksdb/blob/9ed96703d11a1cf4af0e1c1db0e4a6057a8e5d42/docs/static/logo.svg
+Rocky Linux (rockylinux): CC-BY-SA-4.0, https://github.com/rocky-linux/branding/blob/94e97dd30b87d909cc4f6a6838a2926f77f9ac47/logo/src/icon-black.svg
+Rook (rook): Apache-2.0, https://github.com/rook/artwork/blob/d252db9f43753e6abf64db0ce12d38916a5de464/logo/Rook_Icon.svg
+Ruby (ruby): CC-BY-SA-2.5, https://www.ruby-lang.org/en/about/logo/
+Rust (rust): CC-BY-SA-4.0, https://www.rust-lang.org
+SQLAlchemy (sqlalchemy): MIT, https://commons.wikimedia.org/wiki/File:SQLAlchemy.svg
+SVG (svg): CC-BY-SA-4.0, https://www.w3.org/2009/08/svg-logos.html
+SageMath (sagemath): CC-BY-SA-4.0, https://github.com/sagemath/artwork/blob/dc51186a48f46ac9ff29e453491b8daf4c52ca15/sage-logo-2018.svg
+Salt Project (saltproject): Apache-2.0, https://saltproject.io
+Sanity (sanity): MIT, https://github.com/sanity-io/logos/blob/e298a1ac2757c83910fe08b496a115bc9aef06bd/src/sanityMonogram.tsx
+Setuptools (setuptools): MIT, https://github.com/pypa/setuptools/blob/c3f486f0f7ebf8fa141dfd7314cbcaba7370db0b/docs/images/logo.svg
+Sidekiq (sidekiq): CC-BY-SA-4.0, https://sidekiq.org/about.html
+Simple Icons (simpleicons): CC0-1.0, https://simpleicons.org
+Snapcraft (snapcraft): CC-BY-SA-3.0, https://design.ubuntu.com/resources
+Softcatalà (softcatala): CC-BY-SA-4.0, https://www.softcatala.org/uploads/2016/03/SC_marca.svg
+Solidity (solidity): CC-BY-4.0, https://docs.soliditylang.org/en/v0.8.6/brand-guide.html
+SourceHut (sourcehut): CC0-1.0, https://sourcehut.org/logo/
+Spacemacs (spacemacs): CC-BY-SA-4.0, https://www.spacemacs.org
+Sphinx (sphinx): BSD-3-Clause, https://github.com/sphinx-doc/sphinx/blob/ed84d63e6f2c4fd43b97fc43ee8be4156a13af9e/doc/_static/favicon.svg
+SpiderMonkey (spidermonkey): MPL-2.0, https://github.com/mozilla-spidermonkey/spidermonkey.dev/blob/b65d91dc571bf0646a36bc68fc648ee022164fab/favicon.svg
+StopStalk (stopstalk): MIT, https://github.com/stopstalk/media-resources/blob/265b728c26ba597b957e72134a3b49a10dc0c91d/stopstalk-small-black.svg
+Storybook (storybook): MIT, https://github.com/storybookjs/brand/tree/6f4d67f65f8275c53c310a73a8da6c6e96c8488c
+Textual (textual): MIT, https://github.com/Textualize/textual/blob/e66c098588360515864ce88982de494c64d2c097/docs/images/icons/logo%20light%20transparent.svg
+TypeORM (typeorm): MIT, https://github.com/typeorm/typeorm/blob/e7649d2746f907ff36b1efb600402dedd5f5a499/resources/logo_big.png
+Umami (umami): MIT, https://github.com/umami-software/umami/blob/3572df0a09503f357a06fe7f816295ba2c878325/assets/logo.svg
+V (v): MIT, https://github.com/vlang/v-logo/blob/eec050c901ed3afefce8cbe56092d55ed6770706/dist/v-logo.svg
+Vala (vala): MIT, https://commons.wikimedia.org/wiki/File:Vala_Logo.svg
+Vega (vega): BSD-3-Clause, https://github.com/vega/logos/blob/af32bc29f0c09c8de826aaafb037935fb69e960a/assets/VG_Black.svg
+Vivaldi (vivaldi): CC-BY-4.0, https://vivaldi.com/press
+Vuetify (vuetify): MIT, https://vuetifyjs.com/resources/brand-kit
+Wayland (wayland): MIT, https://gitlab.freedesktop.org/wayland/weston/-/blob/77ede00a938b8137bd638ce67b6f58cb52b1d1b0/data/wayland.svg
+WebGPU (webgpu): CC-BY-4.0, https://www.w3.org/2023/02/webgpu-logos.html
+Weblate (weblate): GPL-3.0-only, https://github.com/WeblateOrg/graphics/blob/669e4f910abd9ec36fda172d2ea6f2f424a32ace/logo/weblate-black.svg
+Yarn (yarn): CC-BY-4.0, https://github.com/yarnpkg/assets/blob/76d30ca2aebed5b73ea8131d972218fb860bd32d/yarn-kitten-circle.svg
+Zig (zig): CC-BY-SA-4.0, https://github.com/ziglang/logo/blob/6446ba8e37a0651da720d8869e1ce9264fa0c0b9/zig-mark.svg
+Zod (zod): MIT, https://github.com/colinhacks/zod/blob/ff89187172ac6aa4a6264592980d1628ee785242/logo/Logo%20White.ai
+Zola (zola): CC-BY-SA-4.0, https://github.com/getzola/zola/blob/c3a3d78dfddd34debf5254d293558e8fa045fd51/docs/static/logos/Zola-icon-cream-on-coffee.svg
+freeCodeCamp (freecodecamp): CC-BY-SA-4.0, https://design-style-guide.freecodecamp.org
+freedesktop.org (freedesktopdotorg): GPL-2.0-or-later, https://commons.wikimedia.org/wiki/File:Freedesktop-logo.svg
+gulp (gulp): CC0-1.0, https://github.com/gulpjs/artwork/blob/4e14158817ac88e9a5c02b3b307e6f630fe222fb/gulp-white-text.svg
+kitty (kitty): GPL-3.0-only, https://sw.kovidgoyal.net/kitty
+niri (niri): CC-BY-SA-4.0, https://yalter.github.io/niri/logo/niri-icon-smol.svg
